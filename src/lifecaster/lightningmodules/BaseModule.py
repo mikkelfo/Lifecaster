@@ -1,5 +1,5 @@
 import warnings
-from typing import Any, Dict
+from typing import Any
 
 import lightning.pytorch as pl
 import torch
@@ -57,7 +57,7 @@ class BaseModule(pl.LightningModule):
             lr=torch.tensor(self.hparams.learning_rate),
             betas=(self.hparams.beta1, self.hparams.beta2),
             weight_decay=self.hparams.weight_decay,
-            # fused=True, # Cannot be used with gradient clipping
+            fused=True,
         )
         return {
             "optimizer": optimizer,
@@ -85,14 +85,14 @@ class BaseModule(pl.LightningModule):
         """Sets up metrics using a `prefix`"""
         raise NotImplementedError
 
-    def training_step(self, batch: Dict[str, Any], batch_idx: int) -> torch.Tensor:
+    def training_step(self, batch: dict[str, Any], batch_idx: int) -> torch.Tensor:
         """Training step"""
         raise NotImplementedError
 
-    def validation_step(self, batch: Dict[str, Any], batch_idx: int) -> torch.Tensor:
+    def validation_step(self, batch: dict[str, Any], batch_idx: int) -> torch.Tensor:
         """Validation step"""
         raise NotImplementedError
 
-    def test_step(self, batch: Dict[str, Any], batch_idx: int) -> torch.Tensor:
+    def test_step(self, batch: dict[str, Any], batch_idx: int) -> torch.Tensor:
         """Test step"""
         raise NotImplementedError

@@ -95,7 +95,7 @@ def main(cfg: DictConfig) -> None:
         save_last=True,
     )
     early_stop = EarlyStopping(
-        monitor="val/AUROC_mean", mode="max", min_delta=1e-3, patience=5
+        monitor="val/AUROC_mean", mode="max", min_delta=1e-4, patience=5
     )
     summary = ModelSummary(max_depth=2)
 
