@@ -54,6 +54,7 @@ class Lifecaster(nn.Module):
                     num_heads=num_heads,
                     max_seqlen=max_seqlen,
                     attention_dropout=attention_dropout,
+                    dropout=dropout,
                     bias=bias,
                     causal=causal,
                 )

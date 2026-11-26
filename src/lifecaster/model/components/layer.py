@@ -16,6 +16,7 @@ class FlashLayer(nn.Module):
         num_heads: int,
         max_seqlen=8192,
         attention_dropout=0.0,
+        dropout=0.0,
         bias=False,
         causal=True,
     ):
@@ -26,11 +27,12 @@ class FlashLayer(nn.Module):
             num_heads=num_heads,
             max_seqlen=max_seqlen,
             attention_dropout=attention_dropout,
+            dropout=dropout,
             bias=bias,
             causal=causal,
         )
         self.ln_2 = nn.LayerNorm(hidden_size, bias=bias)
-        self.mlp = MLP(hidden_size, bias=bias)
+        self.mlp = MLP(hidden_size, bias=bias, dropout=dropout)
 
     def forward(self, x, cu_seqlens: torch.Tensor):
         """MHA followed by MLP with pre-norm LayerNorm"""

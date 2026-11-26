@@ -14,6 +14,7 @@ class MultiHeadAttention(nn.Module):
         num_heads: int,
         max_seqlen=8192,
         attention_dropout=0.0,
+        dropout=0.0,
         bias=False,
         causal=True,
     ):
@@ -29,6 +30,7 @@ class MultiHeadAttention(nn.Module):
         self.self_attn = FlashSelfAttention(
             causal=causal, attention_dropout=attention_dropout
         )
+        self.dropout = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor, cu_seqlens: torch.Tensor):
         """Packed (unpadded) rotary_embedding and attention"""
@@ -50,6 +52,9 @@ class MultiHeadAttention(nn.Module):
 
         # output projection
         y = self.out_proj(y)
+
+        # Residual dropout
+        y = self.dropout(y)
 
         return y
 
