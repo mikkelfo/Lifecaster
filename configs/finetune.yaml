@@ -30,9 +30,8 @@ training:
   max_seqlen: ${model.max_seqlen}
   fast_dev_run: 
 
-  prediction_windows:
-    - 1000
-  pred_times:
+  prediction_windows: # (years, counted from each PREDICT token): one target per window. null = infinite window
+  pred_times: # (names for the PREDICT tokens, oldest first, matched from the most recent token (last name = last token). null = pool all PREDICT tokens.
     - "-10y"
     - "-5y"
     - "-3y"

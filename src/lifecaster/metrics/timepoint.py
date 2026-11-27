@@ -6,7 +6,9 @@ from torchmetrics.utilities.data import dim_zero_cat
 
 
 class TimepointMetric(Metric):
-    """Computes the Timepoint version of the Metric (indexes pred_times and/or prediction_window)"""
+    """Computes `metric_func` on one (pred_time, prediction_window) cell of
+    (batch, slots, windows) logits/labels. pred_time counts slots from the end
+    (-1 = each person's last PREDICT token); None pools that axis."""
 
     def __init__(
         self,
@@ -16,12 +18,11 @@ class TimepointMetric(Metric):
         ignore_index=-100,
     ):
         super().__init__()
-        if pred_time is None:
-            pred_time = slice(None)
-        self.pred_time = pred_time
-        if prediction_window is None:
-            prediction_window = slice(None)
-        self.prediction_window = prediction_window
+        assert pred_time is None or pred_time < 0, "pred_time counts from the end"
+        self.pred_time = slice(None) if pred_time is None else pred_time
+        self.prediction_window = (
+            slice(None) if prediction_window is None else prediction_window
+        )
         self.ignore_index = ignore_index
         self.metric_func = metric_func
 
@@ -29,16 +30,15 @@ class TimepointMetric(Metric):
         self.add_state("labels", default=[], dist_reduce_fx="cat")
 
     def update(self, logits: torch.Tensor, labels: torch.Tensor):
-        self.logits.append(logits)
-        self.labels.append(labels.to(torch.int32))
+        """Selects and flattens per batch, so batches may differ in number of slots"""
+        logits = logits[:, self.pred_time, self.prediction_window]
+        labels = labels[:, self.pred_time, self.prediction_window]
+        mask = (labels != self.ignore_index) & (~labels.isnan())
+        self.logits.append(logits[mask])
+        self.labels.append(labels[mask].to(torch.int32))
 
     def compute(self):
-        logits = dim_zero_cat(self.logits)[:, self.pred_time, self.prediction_window]
-        labels = dim_zero_cat(self.labels)[:, self.pred_time, self.prediction_window]
-
-        mask = (labels != self.ignore_index) & (~labels.isnan())
-
-        x, y = logits[mask], labels[mask]
+        x, y = dim_zero_cat(self.logits), dim_zero_cat(self.labels)
         if y.numel() == 0 or y.min() == y.max():
             return torch.tensor(torch.nan, device=x.device)
         return self.metric_func(x, y)

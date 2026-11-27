@@ -1,6 +1,5 @@
 import math
 from pathlib import Path
-from typing import Dict, List
 
 import polars as pl
 import pyarrow.dataset as ds
@@ -19,13 +18,13 @@ class FinetuneDataModule(BaseDataModule):
 
     def __init__(
         self,
-        # Paths
+        # Directories
         output_dir: Path,
         source_dir: Path,
         # Files
-        sources: List[ds.Dataset],
-        background: pl.DataFrame,
-        cohorts: dict,
+        sources: list[str],
+        background: str,
+        cohorts: str,
         # Data args
         num_workers,
         n_tokens,
@@ -33,8 +32,8 @@ class FinetuneDataModule(BaseDataModule):
         # Pipeline args
         pipeline_cfg: dict,
         # Outcome specific
-        outcomes: pl.DataFrame,
-        prediction_windows: List[float],
+        outcomes: str,
+        prediction_windows: list[float] | None,
     ):
         super().__init__(
             output_dir=output_dir,
@@ -52,7 +51,7 @@ class FinetuneDataModule(BaseDataModule):
         )
         self.prediction_windows = prediction_windows
 
-    def prep_split(self, cohort) -> Dict[str, List]:
+    def prep_split(self, cohort) -> dict[str, list]:
         """Subsets self.outcomes on cohort"""
         df = cohort.join(self.outcomes, on="person_id")
         df = df.to_dict(as_series=False)
@@ -87,6 +86,7 @@ class FinetuneDataModule(BaseDataModule):
             max_seqlen=self.max_seqlen,
             background_length=self.background_length,
             prediction_windows=[
-                ONE_YEAR_ABSPOS * window for window in self.prediction_windows
+                ONE_YEAR_ABSPOS * window
+                for window in (self.prediction_windows or [float("inf")])
             ],
         )

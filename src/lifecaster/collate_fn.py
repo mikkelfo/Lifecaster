@@ -1,7 +1,5 @@
 """Implements all collate functionality"""
 
-from typing import Dict, List, Literal, Tuple
-
 import torch
 
 from lifecaster.collate_utils import calc_age_from_abspos, find_censor_idx
@@ -18,7 +16,7 @@ class Collate:
         self.padding_token_id = padding_token_id
         self.data_keys = ["event", "age", "abspos", "segment"]
 
-    def __call__(self, batch: Dict) -> dict:
+    def __call__(self, batch: dict) -> dict:
         """Main function that includes all processing"""
         batch = self.pre_main(batch)
 
@@ -36,11 +34,11 @@ class Collate:
         return output
 
     @staticmethod
-    def gather_person(batch: Dict, idx: int):
-        """Gathers a Dict[key, val[idx]]"""
+    def gather_person(batch: dict, idx: int):
+        """Gathers a dict[key, val[idx]]"""
         return {key: val[idx] for key, val in batch.items()}
 
-    def main(self, batch: Dict[str, List[dict]]) -> dict:
+    def main(self, batch: dict[str, list[dict]]) -> dict:
         """The main processing function"""
         output = {key: [] for key in self.data_keys}
 
@@ -81,7 +79,7 @@ class Collate:
         return output
 
     @staticmethod
-    def find_truncation_idx(event_lengths: List[int], truncate_length: int) -> int:
+    def find_truncation_idx(event_lengths: list[int], truncate_length: int) -> int:
         """Find the trucation index"""
         total = 0
         i = len(event_lengths)
@@ -99,12 +97,14 @@ class Collate:
         return seq[: self.background_present] + seq[idx:]
 
     @staticmethod
-    def flatten(seq: List[list]) -> list:
+    def flatten(seq: list[list]) -> list:
         """Flattens `seq`"""
         return [e for sublist in seq for e in sublist]
 
     @staticmethod
-    def pad(sequence: list, dtype: torch.dtype = None, **pad_kwargs) -> torch.Tensor:
+    def pad(
+        sequence: list, dtype: torch.dtype | None = None, **pad_kwargs
+    ) -> torch.Tensor:
         """Pads the sequence (using pad_kwargs) converts to tensor"""
         # Convert to tensors and pad with dtype conversion
         sequences = [torch.as_tensor(seq, dtype=dtype) for seq in sequence]
@@ -138,7 +138,7 @@ class OutcomeCollate(Collate):
         output = self._add_outcome_info(output, batch["outcome_info"])
         return super().post_main(output, batch)
 
-    def _add_outcome_info(self, output: dict, outcome_info: List[dict]) -> Dict:
+    def _add_outcome_info(self, output: dict, outcome_info: list[dict]) -> dict:
         output["person_id"] = [out["person_id"] for out in outcome_info]
         output["outcome"] = torch.tensor([out["outcome"] for out in outcome_info])
         return output
@@ -171,9 +171,8 @@ class PredictCollate(OutcomeCollate):
         self,
         max_seqlen,
         background_length,
+        prediction_windows: list,
         padding_token_id=0,
-        # Finetuning specific
-        prediction_windows: list = [1000],
         predict_token_id: int = 1,
     ):
         super().__init__(
@@ -213,7 +212,7 @@ class PredictCollate(OutcomeCollate):
         return person
 
     @staticmethod
-    def sort_by_abspos(output: Dict[str, list]):
+    def sort_by_abspos(output: dict[str, list]):
         """Sort all keys in output by the `abspos`"""
         sorted_idxs = sorted(
             range(len(output["abspos"])), key=lambda i: output["abspos"][i]
@@ -221,11 +220,11 @@ class PredictCollate(OutcomeCollate):
 
         return {key: [value[i] for i in sorted_idxs] for key, value in output.items()}
 
-    def _add_outcome_info(self, output: dict, outcome_info: List[dict]) -> Dict:
+    def _add_outcome_info(self, output: dict, outcome_info: list[dict]) -> dict:
         output["target"] = self._create_targets(outcome_info)
         return super()._add_outcome_info(output, outcome_info)
 
-    def _create_targets(self, outcome_info: Tuple[Dict]) -> torch.Tensor:
+    def _create_targets(self, outcome_info: list[dict]) -> torch.Tensor:
         """Creates targets (k=prediction window) per predict abspos"""
         targets = []
         for outcome in outcome_info:
@@ -236,10 +235,12 @@ class PredictCollate(OutcomeCollate):
                 predict_abspos.unsqueeze(-1) + self.prediction_windows
             ) >= outcome["outcome"]
             targets.append(target)
+        # Left pad so each person's last PREDICT token is in the last slot
         return self.pad(
             targets,
             dtype=torch.float32,
             padding_value=-100,
+            padding_side="left",
         )
 
 
@@ -261,4 +262,5 @@ class TargetPredictCensorCollate(PredictCensorCollate):
             [torch.tensor(outcome["target"]) for outcome in outcome_info],
             dtype=torch.float32,
             padding_value=-100,
+            padding_side="left",
         )

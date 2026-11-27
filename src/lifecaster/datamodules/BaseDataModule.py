@@ -2,7 +2,7 @@
 
 import shutil
 from pathlib import Path
-from typing import List, Literal
+from typing import Literal
 
 import lightning as L
 import polars as pl
@@ -28,7 +28,7 @@ class BaseDataModule(L.LightningDataModule):
         output_dir: Path,
         source_dir: Path,
         # Files
-        sources: List[str],
+        sources: list[str],
         background: str,
         cohorts: str,
         # Data args

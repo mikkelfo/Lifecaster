@@ -182,7 +182,9 @@ class FinetuneLifecaster(Lifecaster):
             causal=causal,
         )
 
-        self.decoder_finetune = torch.nn.Linear(hidden_size, len(prediction_windows))
+        # One output per window; null windows = a single case-status output
+        n_out = len(prediction_windows) if prediction_windows is not None else 1
+        self.decoder_finetune = torch.nn.Linear(hidden_size, n_out)
 
     def forward(
         self, batch: Dict[str, Any], repad=True
@@ -203,8 +205,10 @@ class FinetuneLifecaster(Lifecaster):
     @staticmethod
     def _rebuild_logits_to_target_shape(logits_flat, predict_mask, target_shape):
         b_idx = predict_mask.nonzero(as_tuple=True)[0]  # which person
-        within = predict_mask.cumsum(1)[predict_mask] - 1  # which slot for that person
         bs, num_targets, _ = target_shape
+        # Left-padded like the targets: a person's last PREDICT token goes in the last slot
+        offset = num_targets - predict_mask.sum(1, keepdim=True)
+        within = (predict_mask.cumsum(1) - 1 + offset)[predict_mask]
         logits = logits_flat.new_full(
             (bs, num_targets, logits_flat.size(-1)), fill_value=torch.nan
         )

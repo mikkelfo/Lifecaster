@@ -1,4 +1,4 @@
-from typing import Any, Dict, Tuple
+from typing import Any
 
 import torch
 from torchmetrics import MetricCollection
@@ -75,47 +75,40 @@ class FinetuneModule(BaseModule):
         self.criterion = torch.nn.BCEWithLogitsLoss()
 
     def configure_metrics(self, prefix: str):
-        """Sets up 'Timepoint' metrics to compute per pred_time/prediction_window metrics"""
-        metrics = {}
+        """Sets up one metric per (pred_time, prediction_window) cell. pred_times name the
+        PREDICT tokens counted from the most recent one (pred_times[-1] = last token);
+        a null axis is pooled instead of split"""
         if self.pred_times is not None:
-            metrics.update(
-                {
-                    f"{prefix}/AUROC_time{time}": TimepointMetric(
-                        metric_func=binary_auroc, pred_time=i
+            n = len(self.pred_times)
+            times = [(i - n, f"_time{t}") for i, t in enumerate(self.pred_times)]
+        else:
+            times = [(None, "")]  # don't split: pool all PREDICT tokens
+        if self.prediction_windows is not None:
+            windows = [
+                (i, f"_window{w}") for i, w in enumerate(self.prediction_windows)
+            ]
+        else:
+            windows = [(None, "")]  # don't split: the single case-status target
+
+        metrics = {}
+        for name, func in [
+            ("AUROC", binary_auroc),
+            ("AUPRC", binary_average_precision),
+        ]:
+            for time_idx, time_name in times:
+                for window_idx, window_name in windows:
+                    metrics[f"{prefix}/{name}{time_name}{window_name}"] = (
+                        TimepointMetric(
+                            metric_func=func,
+                            pred_time=time_idx,
+                            prediction_window=window_idx,
+                        )
                     )
-                    for i, time in enumerate(self.pred_times)
-                }
-            )
-            metrics.update(
-                {
-                    f"{prefix}/AUPRC_time{time}": TimepointMetric(
-                        metric_func=binary_average_precision, pred_time=i
-                    )
-                    for i, time in enumerate(self.pred_times)
-                }
-            )
-        if len(self.prediction_windows) > 1:
-            metrics.update(
-                {
-                    f"{prefix}/AUROC_window{window}": TimepointMetric(
-                        metric_func=binary_auroc, prediction_window=i
-                    )
-                    for i, window in enumerate(self.prediction_windows)
-                }
-            )
-            metrics.update(
-                {
-                    f"{prefix}/AUPRC_window{window}": TimepointMetric(
-                        metric_func=binary_average_precision, prediction_window=i
-                    )
-                    for i, window in enumerate(self.prediction_windows)
-                }
-            )
         return MetricCollection(metrics)
 
     def standard_step(
-        self, batch: Dict[str, Any]
-    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        self, batch: dict[str, Any]
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         logits, labels = self.model(batch)
 
         target_mask = batch["target"] != -100
@@ -123,14 +116,14 @@ class FinetuneModule(BaseModule):
 
         return loss, logits, labels
 
-    def training_step(self, batch: Dict[str, Any], batch_idx: int) -> torch.Tensor:
+    def training_step(self, batch: dict[str, Any], batch_idx: int) -> torch.Tensor:
         loss, logits, labels = self.standard_step(batch)
         n_valid = (labels != -100).sum()
 
         self.log("train/loss", loss, sync_dist=True, batch_size=n_valid)
         return loss
 
-    def validation_step(self, batch: Dict[str, Any], batch_idx: int) -> torch.Tensor:
+    def validation_step(self, batch: dict[str, Any], batch_idx: int) -> torch.Tensor:
         loss, logits, labels = self.standard_step(batch)
         n_valid = (labels != -100).sum()
 
