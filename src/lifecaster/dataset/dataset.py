@@ -101,7 +101,7 @@ class LMDBDataset(Dataset):
                 for chunk_df in yield_chunks(data):
                     for person in (
                         chunk_df.group_by("person_id")
-                        .agg(pl.all().sort_by("abspos"))
+                        .agg(pl.all().sort_by("abspos", maintain_order=True))
                         .iter_rows(named=True)
                     ):
                         pnr = person.pop("person_id")
