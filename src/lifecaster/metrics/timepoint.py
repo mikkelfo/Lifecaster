@@ -31,8 +31,12 @@ class TimepointMetric(Metric):
 
     def update(self, logits: torch.Tensor, labels: torch.Tensor):
         """Selects and flattens per batch, so batches may differ in number of slots"""
-        logits = logits[:, self.pred_time, self.prediction_window]
-        labels = labels[:, self.pred_time, self.prediction_window]
+        if isinstance(self.pred_time, int) and logits.size(1) < -self.pred_time:
+            # No one in this batch has a PREDICT token that far back: store nothing
+            logits = labels = logits.new_empty(0)
+        else:
+            logits = logits[:, self.pred_time, self.prediction_window]
+            labels = labels[:, self.pred_time, self.prediction_window]
         mask = (labels != self.ignore_index) & (~labels.isnan())
         self.logits.append(logits[mask])
         self.labels.append(labels[mask].to(torch.int32))

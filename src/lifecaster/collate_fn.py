@@ -55,25 +55,31 @@ class Collate:
 
     def process_person(self, person):
         """Handles all person-specific processsing"""
-        output = {}
+        person = self.truncate_person(person, self.truncate_length)
+        return self.flatten_person(person)
 
+    def truncate_person(self, person, truncate_length: int):
+        """Truncates the person's events to fit `truncate_length` tokens"""
         trunc_idx = self.find_truncation_idx(
-            person["event_lengths"], truncate_length=self.truncate_length
+            person["event_lengths"], truncate_length=truncate_length
         )
+        person["data"] = {
+            key: self.truncate(seq, trunc_idx) for key, seq in person["data"].items()
+        }
+        person["event_lengths"] = self.truncate(person["event_lengths"], trunc_idx)
+        return person
 
-        trunc_event_lengths = self.truncate(person["event_lengths"], trunc_idx)
-
-        for key in self.data_keys:
-            if key == "segment":
-                continue  # Segment is created after
-            trunc_seq = self.truncate(person["data"][key], trunc_idx)
-            seq = self.flatten(trunc_seq)
-
-            output[key] = seq
+    def flatten_person(self, person):
+        """Flattens events into tokens; segment = event index"""
+        output = {
+            key: self.flatten(person["data"][key])
+            for key in self.data_keys
+            if key != "segment"
+        }
         output["segment"] = self.flatten(
             [
                 [sid for _ in range(n_tokens)]
-                for sid, n_tokens in enumerate(trunc_event_lengths)
+                for sid, n_tokens in enumerate(person["event_lengths"])
             ]
         )
         return output
@@ -184,41 +190,35 @@ class PredictCollate(OutcomeCollate):
         self.prediction_windows = torch.as_tensor(prediction_windows)
 
     def process_person(self, person):
+        # Truncate first, leaving room for the PREDICT tokens so none are cut
+        n_predict = len(person["outcome_info"]["predict"])
+        person = self.truncate_person(person, self.truncate_length - n_predict)
         person = self.add_predict_tokens_to_person(person)
-        output = super().process_person(person)
-        output = self.sort_by_abspos(output)
-        return output
+        return self.flatten_person(person)
 
     def post_main(self, output, batch=None):
         output["predict_mask"] = output["event"] == self.predict_token_id
         return super().post_main(output, batch)
 
     def add_predict_tokens_to_person(self, person):
-        """Adds a [PREDICT] token (self.predict_token_id) to the person for every prediction"""
-        prediction_abspos = person["outcome_info"]["predict"]
-        person["data"] = self.add_predict_data_to_person(
-            person["data"], prediction_abspos
+        """Inserts a [PREDICT] event (self.predict_token_id) per prediction, in
+        chronological order, so segment ids (event index) follow time"""
+        data, predictions = person["data"], person["outcome_info"]["predict"]
+        first_abspos = data["abspos"][0][0]
+        data["event"].extend([[self.predict_token_id] for _ in predictions])
+        data["abspos"].extend([[a] for a in predictions])
+        data["age"].extend(
+            [[calc_age_from_abspos(first_abspos, a)] for a in predictions]
         )
-        person["event_lengths"].extend([1] * len(prediction_abspos))
+        person["event_lengths"].extend([1] * len(predictions))
+
+        # Stable sort: a PREDICT token goes after events on the same date
+        order = sorted(
+            range(len(person["event_lengths"])), key=lambda i: data["abspos"][i][0]
+        )
+        person["data"] = {key: [seq[i] for i in order] for key, seq in data.items()}
+        person["event_lengths"] = [person["event_lengths"][i] for i in order]
         return person
-
-    def add_predict_data_to_person(self, person, predictions):
-        """Adds predict-related features to person"""
-        person["event"].extend([[self.predict_token_id] for _ in predictions])
-        person["abspos"].append(predictions)
-        person["age"].append(
-            [calc_age_from_abspos(person["abspos"][0][0], a) for a in predictions]
-        )
-        return person
-
-    @staticmethod
-    def sort_by_abspos(output: dict[str, list]):
-        """Sort all keys in output by the `abspos`"""
-        sorted_idxs = sorted(
-            range(len(output["abspos"])), key=lambda i: output["abspos"][i]
-        )
-
-        return {key: [value[i] for i in sorted_idxs] for key, value in output.items()}
 
     def _add_outcome_info(self, output: dict, outcome_info: list[dict]) -> dict:
         output["target"] = self._create_targets(outcome_info)
