@@ -95,7 +95,7 @@ def main(cfg: DictConfig) -> None:
         save_last=True,
     )
     early_stop = EarlyStopping(
-        monitor="val/AUROC_mean", mode="max", min_delta=1e-3, patience=2
+        monitor="val/AUROC_mean", mode="max", min_delta=1e-3, patience=5
     )
     summary = ModelSummary(max_depth=2)
 
@@ -107,7 +107,6 @@ def main(cfg: DictConfig) -> None:
         precision=cfg.hardware.precision,
         fast_dev_run=cfg.training.fast_dev_run,
         use_distributed_sampler=False,
-        gradient_clip_val=1.0,
     )
 
     trainer.logger.log_hyperparams(OmegaConf.to_container(cfg, resolve=True))

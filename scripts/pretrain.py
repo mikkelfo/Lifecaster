@@ -89,7 +89,6 @@ def main(cfg: DictConfig) -> None:
         precision=cfg.hardware.precision,
         fast_dev_run=cfg.training.fast_dev_run,
         use_distributed_sampler=False,
-        gradient_clip_val=1.0,
     )
 
     trainer.logger.log_hyperparams(OmegaConf.to_container(cfg, resolve=True))
