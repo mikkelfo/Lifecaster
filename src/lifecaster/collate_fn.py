@@ -70,7 +70,7 @@ class Collate:
         return person
 
     def flatten_person(self, person):
-        """Flattens events into tokens; segment = event index"""
+        """Flattens events into tokens; segment = event index + 1 (0 = padding)"""
         output = {
             key: self.flatten(person["data"][key])
             for key in self.data_keys
@@ -79,7 +79,7 @@ class Collate:
         output["segment"] = self.flatten(
             [
                 [sid for _ in range(n_tokens)]
-                for sid, n_tokens in enumerate(person["event_lengths"])
+                for sid, n_tokens in enumerate(person["event_lengths"], start=1)
             ]
         )
         return output

@@ -37,8 +37,9 @@ class LifecasterEmbeddings(nn.Module):
             clip_max=clip_max,
             init_scale=init_scale,
         )
+        # Segments start at 1 (0 = padding), so up to max_seqlen events need max_seqlen + 1 rows
         self.segment_embeddings = nn.Embedding(
-            max_seqlen, hidden_size, padding_idx=padding_idx
+            max_seqlen + 1, hidden_size, padding_idx=padding_idx
         )
 
     def forward(
