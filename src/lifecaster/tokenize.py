@@ -9,6 +9,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.dataset as ds
 
+from lifecaster.utils import rprint
+
 
 def create_vocab(sources: List[ds.Dataset], cutoff=0) -> dict:
     """Creates vocabulary based on sources by iterating through string columns.
@@ -17,7 +19,7 @@ def create_vocab(sources: List[ds.Dataset], cutoff=0) -> dict:
         sources (list[ds.Dataset]): List of sources to create vocab from
         cutoff (int): Minimum number of counts to add token to vocab
     """
-    print(f"Creating vocab with cutoff {cutoff}")
+    rprint(f"Creating vocab with cutoff {cutoff}")
     vocab = {
         "[PAD]": 0,
         "[PREDICT]": 1,

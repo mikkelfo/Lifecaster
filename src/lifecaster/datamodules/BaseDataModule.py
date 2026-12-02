@@ -14,7 +14,7 @@ from lifecaster.collate_fn import Collate
 from lifecaster.dataset.dataset import LMDBDataset
 from lifecaster.pipeline import DataPipeline
 from lifecaster.sampler import UnpadSampler
-from lifecaster.utils import get_background_length
+from lifecaster.utils import get_background_length, rprint
 
 
 class BaseDataModule(L.LightningDataModule):
@@ -143,7 +143,7 @@ class BaseDataModule(L.LightningDataModule):
         """Defaults random splitting"""
         if self.train_dataset is not None:  # Already done the setup
             return
-        print("Info: Using predefined splits", self.splits.keys())
+        rprint("Info: Using predefined splits", self.splits.keys())
         if "train" in self.splits:
             self.train_dataset = self.dataset.subset(self.splits["train"])
         if "val" in self.splits:
