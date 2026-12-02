@@ -59,8 +59,6 @@ def execute_query_to_single_parquet_file(
 
     writer.close()
 
-    FPATH.copy_to_opposite_drive(filepath)
-
 
 def replace_zero_with_null(df: pl.DataFrame, columns: list[str]) -> pl.DataFrame:
     """

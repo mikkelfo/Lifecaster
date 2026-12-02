@@ -35,7 +35,7 @@ def main(cfg: DictConfig) -> None:
 
     data_module = FinetuneDataModule(
         output_dir=FPATH.DATA / cfg.paths.output_dir,
-        source_dir=FPATH.NETWORK_DATA / cfg.paths.source_dir,
+        source_dir=FPATH.DATA / cfg.paths.source_dir,
         sources=cfg.data.sources,
         background=cfg.data.background,
         cohorts=cfg.data.cohorts,

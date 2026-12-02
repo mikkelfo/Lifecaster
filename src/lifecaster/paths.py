@@ -24,99 +24,20 @@ class ProjectPaths:
         """
         if project_folder is None:
             project_folder = Path(__file__).resolve().parents[2]
-            idx = project_folder.parts.index("Lifecaster")
-            project_folder = Path(*project_folder.parts[idx - 1 :])
+            idx = project_folder.parts.index("lifecaster")
+            self.project_folder = Path(*project_folder.parts[idx - 1 :])
 
-        if platform.system() == "Linux":
-            self.NETWORK_DRIVE = Path(
-                f"/home/{getpass.getuser()}/kdrev/{project_folder}"
-            )
-            self.D_DRIVE = Path(
-                rf"/mnt/dwork/users/{getpass.getuser()}/{project_folder}"
-            )
-        else:
-            self.NETWORK_DRIVE = Path(rf"K:/{project_folder}")
-            self.D_DRIVE = Path(rf"D:/work/{getpass.getuser()}/{project_folder}")
-
-        self.DATA = self.D_DRIVE / "data"
-        self.NETWORK_DATA = self.NETWORK_DRIVE / "data"
-        self.CHECKPOINTS = self.NETWORK_DRIVE / "checkpoints"
-        self.CONFIGS = self.NETWORK_DRIVE / "configs"
-        self.TABLES = self.NETWORK_DRIVE / "tables"
-        self.FIGURES = self.NETWORK_DRIVE / "figures"
-        self.LOGS = self.NETWORK_DRIVE / "logs"
+        self.DATA = self.project_folder / "data"
+        self.CHECKPOINTS = self.project_folder / "checkpoints"
+        self.CONFIGS = self.project_folder / "configs"
+        self.TABLES = self.project_folder / "tables"
+        self.FIGURES = self.project_folder / "figures"
+        self.LOGS = self.project_folder / "logs"
         self.TEMP_FILES = self.DATA / "temp_files"
         self.DUMP_DIR = self.DATA / "dumps"
-        self.NETWORK_DUMP_DIR = self.NETWORK_DATA / "dumps"
-
-    def swap_drives(self, fpath: Path):
-        """Swaps the drive of fpath by checking parts and replacing with opposite drive"""
-        if fpath.parts[: len(self.NETWORK_DRIVE.parts)] == self.NETWORK_DRIVE.parts:
-            return self.D_DRIVE / fpath.relative_to(self.NETWORK_DRIVE)
-        elif fpath.parts[: len(self.D_DRIVE.parts)] == self.D_DRIVE.parts:
-            return self.NETWORK_DRIVE / fpath.relative_to(self.D_DRIVE)
-        else:
-            raise ValueError("Only supports K and D drive")
-
-    def copy_to_opposite_drive(self, fpath: Path) -> None:
-        """
-        Copies file or directory to the opposite drive (D->K or K->D).
-
-        Args:
-            fpath (Path): The path of the file or directory to copy.
-        """
-        dest_path = self.swap_drives(fpath)
-        if fpath.is_dir():
-            shutil.copytree(fpath, dest_path, dirs_exist_ok=True)
-        else:
-            dest_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(fpath, dest_path)
 
 
 FPATH = ProjectPaths()
-
-
-def check_and_copy_file_or_dir(file_path: Path, verbosity=3) -> None:
-    """
-    Checks if a file or directory exists on the specified drive first, then the opposite drive.
-    If it exists on the opposite drive, copies it to the specified drive and uses it.
-    If the file or directory does not exist on either drive, returns None.
-
-    Args:
-        file_path (Path): The path of the file or directory to check and copy if needed.
-        verbosity (int): 0 no prints, 1 print only existence, 2 print non-existence, 3 print all
-    """
-    if file_path.exists():
-        if verbosity in [1, 3]:
-            rprint(f"{file_path} exists on this drive.")
-        return file_path
-
-    swapped_fpath = FPATH.swap_drives(file_path)
-    if swapped_fpath.exists():
-        if verbosity in [2, 3]:
-            rprint(
-                f"{file_path} does not exist on this drive. Initiating copy from {swapped_fpath}"
-            )
-        FPATH.copy_to_opposite_drive(swapped_fpath)
-        return file_path
-    else:
-        if verbosity in [2, 3]:
-            rprint(f"{file_path} does not exist on either drive.")
-        return None
-
-
-def get_network_drive():
-    if platform.system() == "Linux":
-        return f"/home/{getpass.getuser()}/kdrev/"
-    else:
-        return "K:/"
-
-
-def get_local_drive():
-    if platform.system() == "Linux":
-        return rf"/mnt/dwork/users/{getpass.getuser()}"
-    else:
-        return rf"D:/work/{getpass.getuser()}"
 
 
 def get_wandb_runid(experiment_name: str):

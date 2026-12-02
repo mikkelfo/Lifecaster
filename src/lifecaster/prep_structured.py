@@ -27,7 +27,7 @@ from lifecaster.preprocessing import extract_specs, process_dataset  # noqa: E40
 DATA_FOLDER = FPATH.DATA / "lifecaster"
 DATA_FOLDER.mkdir(exist_ok=True)
 SAMPLE_FOLDER = "lifecaster"
-sample_path = FPATH.NETWORK_DATA / SAMPLE_FOLDER
+sample_path = FPATH.DATA / SAMPLE_FOLDER
 check_and_copy_file_or_dir(sample_path)
 # %%
 

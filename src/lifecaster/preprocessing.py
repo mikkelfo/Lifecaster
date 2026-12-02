@@ -323,8 +323,6 @@ def concat_datasets(
     if writer:
         writer.close()
 
-    FPATH.copy_to_opposite_drive(output_file_path)
-
 
 def write_person_id_birthday_filtered_dataset(
     file_path: str,

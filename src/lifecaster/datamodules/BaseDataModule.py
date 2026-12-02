@@ -84,10 +84,6 @@ class BaseDataModule(L.LightningDataModule):
             features_df, self.output_dir / "dataset.lmdb"
         )
 
-        # Saves back to network drive
-        if not FPATH.swap_drives(self.output_dir).exists():
-            FPATH.copy_to_opposite_drive(self.output_dir)
-
         for key, cohort in cohorts.items():
             self.splits[key] = self.prep_split(cohort)
 
