@@ -14,7 +14,6 @@ from torch.utils.data import Dataset
 
 from lifecaster.chunking import yield_chunks
 from lifecaster.dataset.serializer import Serializer
-from lifecaster.paths import check_and_copy_file_or_dir
 
 # Compression/decompression
 cctx = zstd.ZstdCompressor(level=9)
@@ -34,8 +33,6 @@ class LMDBDataset(Dataset):
         self.lmdb_path = lmdb_path
         self.data = data
         self.max_dbs = 4
-
-        check_and_copy_file_or_dir(self.lmdb_path.parent, verbosity=verbosity)
 
         if not lmdb_path.exists():
             print("Creating", lmdb_path.stem)

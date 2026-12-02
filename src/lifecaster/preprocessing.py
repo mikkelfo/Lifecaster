@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 from tqdm import tqdm
 
 from lifecaster.chunking import write_dataset_to_parquet_in_batches
-from lifecaster.paths import FPATH, check_and_copy_file_or_dir
+from lifecaster.paths import FPATH
 
 
 def unique_preserve_order(lst: List[Any]) -> List[Any]:
@@ -397,8 +397,7 @@ def process_dataset(
     df_remove_pre_date_events: pl.DataFrame,
     overall_group_name: Optional[str] = None,
     chunk_size: Optional[int] = 200_000_000,
-    copy: Optional[bool] = True,
-    temp_files: Optional[Path] = FPATH.swap_drives(FPATH.TEMP_FILES),
+    temp_files: Optional[Path] = FPATH.TEMP_FILES,
 ) -> None:
     """
     Processes the dataset by filtering, binning, and concatenating datasets.
@@ -417,10 +416,7 @@ def process_dataset(
         df_remove_pre_date_events (Optional[pl.DataFrame]): DataFrame used for filtering.
         overall_group_name (Optional[str]): Overall group name to prefix onto all values.
         chunk_size (Optional[int]): Chunk size when processing data in memory.
-        copy (Optional[bool]): To copy or not the files in the other drive
     """
-    if copy:
-        check_and_copy_file_or_dir(dump_path)
     # Step 1: Filter
     # NOTE: Faster to filter and dump once, rather than filter in each downstream operation (including each chunk in concat_datasets)
     pre_date_events_pnrs = set(

@@ -18,7 +18,7 @@ import polars as pl  # noqa: E402
 from loguru import logger  # noqa: E402
 
 from lifecaster.loggers import configure_logger  # noqa: E402
-from lifecaster.paths import FPATH, check_and_copy_file_or_dir  # noqa: E402
+from lifecaster.paths import FPATH  # noqa: E402
 from lifecaster.preprocessing import extract_specs, process_dataset  # noqa: E402
 
 # %% [markdown]
@@ -28,7 +28,6 @@ DATA_FOLDER = FPATH.DATA / "lifecaster"
 DATA_FOLDER.mkdir(exist_ok=True)
 SAMPLE_FOLDER = "lifecaster"
 sample_path = FPATH.DATA / SAMPLE_FOLDER
-check_and_copy_file_or_dir(sample_path)
 # %%
 
 CHUNK_SIZE = 50_000_000
@@ -572,7 +571,6 @@ logger.info(dataset_configs)
 overall_start_time = time.time()
 # Iterate over the datasets and process each one
 for fname, config in dataset_configs.items():
-    check_and_copy_file_or_dir(config["dump_path"])
     start_time = time.time()
     logger.info(f"--- Starting processing for dataset: {fname} ---")
     logger.info("Configuration:\n" + json.dumps(config, indent=2, default=str))

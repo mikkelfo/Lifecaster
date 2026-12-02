@@ -22,10 +22,12 @@ class ProjectPaths:
         Args:
             project_folder (str): The base directory of the project.
         """
-        if project_folder is None:
-            project_folder = Path(__file__).resolve().parents[2]
-            idx = project_folder.parts.index("lifecaster")
-            self.project_folder = Path(*project_folder.parts[idx - 1 :])
+        # Repo root (src/lifecaster/paths.py -> 2 levels up), whatever the folder is named
+        self.project_folder = (
+            Path(project_folder)
+            if project_folder is not None
+            else Path(__file__).resolve().parents[2]
+        )
 
         self.DATA = self.project_folder / "data"
         self.CHECKPOINTS = self.project_folder / "checkpoints"

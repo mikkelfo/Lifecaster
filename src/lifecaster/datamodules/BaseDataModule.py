@@ -1,6 +1,5 @@
 """Lightning Data Module for all data-related code"""
 
-import shutil
 from pathlib import Path
 from typing import Literal
 
@@ -13,7 +12,6 @@ from torch.utils.data import DataLoader
 
 from lifecaster.collate_fn import Collate
 from lifecaster.dataset.dataset import LMDBDataset
-from lifecaster.paths import FPATH, check_and_copy_file_or_dir
 from lifecaster.pipeline import DataPipeline
 from lifecaster.sampler import UnpadSampler
 from lifecaster.utils import get_background_length
@@ -50,9 +48,7 @@ class BaseDataModule(L.LightningDataModule):
         self.n_tokens = n_tokens
         self.max_seqlen = max_seqlen
 
-        # Check and copy files between dirs
         output_dir.mkdir(parents=True, exist_ok=True)
-        check_and_copy_file_or_dir(output_dir, verbosity=2)
         self.data_pipeline = DataPipeline(
             output_dir=output_dir, source_dir=source_dir, **pipeline_cfg
         )
@@ -92,14 +88,14 @@ class BaseDataModule(L.LightningDataModule):
             (self.source_dir / path).with_suffix(".parquet") for path in self.sources
         ]
         for s in source_paths:
-            if check_and_copy_file_or_dir(s, verbosity=2) is None:
+            if not s.exists():
                 raise ValueError(f"Source ({s.name}) not found")
         sources = [ds.dataset(s, format="parquet") for s in source_paths]
         return sources
 
     def load_background(self):
         background_path = (self.source_dir / self.background).with_suffix(".parquet")
-        if check_and_copy_file_or_dir(background_path, verbosity=2) is None:
+        if not background_path.exists():
             raise ValueError(f"Background ({background_path.name}) not found")
         background = pl.read_parquet(background_path)
         self.background_length = get_background_length(background)
@@ -111,7 +107,7 @@ class BaseDataModule(L.LightningDataModule):
             for key, cohort in self.cohorts.items()
         }
         for s in cohort_paths.values():
-            if check_and_copy_file_or_dir(s, verbosity=2) is None:
+            if not s.exists():
                 raise ValueError(f"Cohort ({s.name}) not found")
         cohorts = {
             key: pl.read_parquet(path, columns=["person_id"])
@@ -219,20 +215,6 @@ class BaseDataModule(L.LightningDataModule):
         """Returns the test dataloader for self.test_dataset"""
         assert self.test_dataset is not None
         return self.get_dataloader(self.test_dataset)
-
-    def teardown(self, stage: str = None):
-        """Copies all contents from output_dir to opposite drive if they do not exist."""
-        swapped_path = FPATH.swap_drives(self.output_dir)
-        swapped_path.mkdir(parents=True, exist_ok=True)
-
-        for item in self.output_dir.iterdir():
-            dest = swapped_path / item.name
-            if item.is_dir():
-                if not dest.exists():
-                    shutil.copytree(item, dest)
-            else:
-                if not dest.exists():
-                    shutil.copy2(item, dest)
 
     def transfer_batch_to_device(self, batch, device, dataloader_idx):
         for key, v in batch.items():

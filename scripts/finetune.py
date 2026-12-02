@@ -20,11 +20,9 @@ warnings.filterwarnings("ignore", message=r".*torch\.cuda\.amp\.GradScaler.*")
 from lifecaster.datamodules.FinetuneDataModule import FinetuneDataModule
 from lifecaster.lightningmodules.FinetuneModule import FinetuneModule
 from lifecaster.loggers import RetryOrSkipTensorBoardLogger
-from lifecaster.paths import FPATH, get_local_drive, get_network_drive, get_wandb_runid
+from lifecaster.paths import FPATH, get_wandb_runid
 
 OmegaConf.register_new_resolver("run_id", get_wandb_runid, use_cache=True)
-OmegaConf.register_new_resolver("network_drive", get_network_drive)
-OmegaConf.register_new_resolver("local_drive", get_local_drive)
 
 
 @hydra.main(config_path="../configs", config_name="finetune", version_base=None)
