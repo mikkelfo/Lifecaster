@@ -97,7 +97,7 @@ class PretrainModule(BaseModule):
         loss, logits, labels = self.standard_step(batch)
         n_valid = (labels != -100).sum()
 
-        self.log("train/loss", loss, batch_size=n_valid)
+        self.log("train/loss", loss, sync_dist=True, batch_size=n_valid)
         return loss
 
     def validation_step(self, batch: Dict[str, Any], batch_idx: int) -> torch.Tensor:

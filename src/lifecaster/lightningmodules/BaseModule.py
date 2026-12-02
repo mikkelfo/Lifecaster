@@ -3,6 +3,7 @@ from typing import Any, Dict
 
 import lightning.pytorch as pl
 import torch
+from lightning.pytorch.utilities import grad_norm
 from torch.optim.lr_scheduler import LinearLR
 
 from lifecaster.model.model import Lifecaster
@@ -72,6 +73,13 @@ class BaseModule(pl.LightningModule):
                 "name": "learning_rate",
             },
         }
+
+    def on_before_optimizer_step(self, optimizer):
+        # Grads are unscaled and DDP-averaged here, but not yet clipped
+        norms = grad_norm(self, norm_type=2)
+        # Total next to train/loss; per-parameter norms stay in one "grad_2.0_norm/" section
+        self.log("train/grad_norm", norms.pop("grad_2.0_norm_total"))
+        self.log_dict(norms)
 
     def configure_metrics(self, prefix: str):
         """Sets up metrics using a `prefix`"""
