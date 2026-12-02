@@ -49,7 +49,7 @@ def bin_column(
 
     print(f"{col_name}: Counting unique values...")
     # Count unique values
-    n_unique = col.select(pl.col(col_name).n_unique()).item()
+    n_unique = col.select(pl.col(col_name).drop_nulls().n_unique()).item()
 
     # Bin the column into quantiles and assign labels
     binned_col = (
@@ -104,7 +104,11 @@ def bin_column_grouped_by_year(
     df = df.with_columns(
         [
             pl.col(col_name).rank(method="dense").over("group_col").alias("rank"),
-            pl.col(col_name).n_unique().over("group_col").alias("n_unique"),
+            pl.col(col_name)
+            .drop_nulls()
+            .n_unique()
+            .over("group_col")
+            .alias("n_unique"),
         ]
     ).drop(["group_col", col_name])
 
