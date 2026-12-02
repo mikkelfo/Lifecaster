@@ -114,25 +114,3 @@ class PretrainModule(BaseModule):
             batch_size=n_valid,
         )
         return loss
-
-    @torch.no_grad()
-    def generate(self, batch, max_new_tokens=50, temperature=1.0):
-        """Autoregressively sample `max_new_tokens` tokens from the full
-        next-token distribution (no top-k / top-p). `batch` needs `event`
-        (B, T) and `attn_mask` (B, T); both grow by one token each step.
-        Returns the full `event` tensor (prompt + generated)."""
-        self.eval()
-        event = batch["event"]
-        attn_mask = batch["attn_mask"]
-        for _ in range(max_new_tokens):
-            _, x, _ = self.model.forward(
-                {"event": event, "attn_mask": attn_mask}, repad=True
-            )
-            logits = x[:, -1]
-            probs = (logits / temperature).softmax(-1)
-            next_token = torch.multinomial(probs, num_samples=1)  # (B, 1)
-            event = torch.cat([event, next_token], dim=1)
-            attn_mask = torch.cat(
-                [attn_mask, torch.ones_like(next_token, dtype=attn_mask.dtype)], dim=1
-            )
-        return event
