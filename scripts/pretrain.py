@@ -6,6 +6,7 @@ import torch.distributed as dist
 from lightning.pytorch import Trainer, seed_everything
 from lightning.pytorch.callbacks import (
     EarlyStopping,
+    EMAWeightAveraging,
     LearningRateMonitor,
     ModelCheckpoint,
     ModelSummary,
@@ -80,10 +81,11 @@ def main(cfg: DictConfig) -> None:
     )
     early_stop = EarlyStopping(monitor="val/loss", min_delta=1e-3, patience=2)
     summary = ModelSummary(max_depth=2)
+    ema = EMAWeightAveraging(update_starting_at_step=cfg.training.warmup_steps)
 
     trainer = Trainer(
         max_epochs=cfg.training.max_epochs,
-        callbacks=[lr_monitor, checkpoint_callback, early_stop, summary],
+        callbacks=[lr_monitor, checkpoint_callback, early_stop, summary, ema],
         logger=logger,
         deterministic=False,
         precision=cfg.hardware.precision,
