@@ -26,14 +26,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-data = [
-   "pandas",
-   "oracledb",
-   "sqlalchemy",
-   "loguru",
-]
 dev = [
    "matplotlib",
+   "pandas",
    "ipykernel",
 ]
 flash-attn = [

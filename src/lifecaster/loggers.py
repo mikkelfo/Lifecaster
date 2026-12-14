@@ -1,59 +1,50 @@
 import getpass
+import logging
 import sys
 import time
-import traceback
 from pathlib import Path
 
 from lightning.pytorch.loggers import TensorBoardLogger
 
 
-def configure_logger(log_file_path: Path) -> None:
+def configure_logger(log_file_path: Path) -> logging.Logger:
     """
-    Configures the logger by removing the default handler and adding file and console handlers.
-    Sets up a global exception hook to log uncaught exceptions with their descriptions and prints
-    the full traceback to the terminal.
+    Logs INFO and up to `log_file_path` and stdout, and sets a global exception hook so
+    uncaught exceptions (with their traceback) end up in the log too.
 
     Args:
         log_file_path (Path): The full path to the log file.
+    Returns:
+        logging.Logger: The configured logger.
     """
-    from loguru import logger  # lazy: training imports this module without loguru
-
-    # Remove the default handler.
-    logger.remove()
-
-    # Log to file with rotation and INFO level.
-    logger.add(log_file_path, rotation="100 MB", level="INFO")
-
-    # Log to console with INFO level.
-    logger.add(sys.stdout, level="INFO")
-
-    # Log the script start time and user
-    user = getpass.getuser()
-    start_time_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-    logger.info(f"Script started by user '{user}' at {start_time_str}")
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+        handlers=[
+            logging.FileHandler(log_file_path),
+            logging.StreamHandler(sys.stdout),
+        ],
+        force=True,
+    )
+    logger = logging.getLogger("lifecaster")
+    logger.info(f"Script started by user '{getpass.getuser()}'")
 
     def handle_exception(
         exc_type: type, exc_value: BaseException, exc_traceback
     ) -> None:
-        """
-        Logs uncaught exceptions as errors with descriptions and prints the full traceback.
-
-        Args:
-            exc_type (type): The exception class.
-            exc_value (BaseException): The exception instance.
-            exc_traceback (traceback): The traceback object.
-        """
+        """Logs uncaught exceptions as errors, including the full traceback"""
         if issubclass(exc_type, KeyboardInterrupt):
             sys.__excepthook__(exc_type, exc_value, exc_traceback)
             return
-
-        logger.opt(exception=(exc_type, exc_value, exc_traceback)).error(
-            "Uncaught exception occurred: {}", exc_value
+        logger.error(
+            "Uncaught exception occurred: %s",
+            exc_value,
+            exc_info=(exc_type, exc_value, exc_traceback),
         )
-        traceback.print_exception(exc_type, exc_value, exc_traceback)
 
     # Set the global exception hook.
     sys.excepthook = handle_exception
+    return logger
 
 
 class RetryOrSkipTensorBoardLogger(TensorBoardLogger):
