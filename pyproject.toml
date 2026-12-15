@@ -31,6 +31,10 @@ dev = [
    "pandas",
    "ipykernel",
 ]
+paper = [
+   "scikit-learn>=1.4", # random forests on features with NaN
+   "numba",
+]
 flash-attn = [
    #"packaging", # Already installed
    "psutil", # 7.2.2
