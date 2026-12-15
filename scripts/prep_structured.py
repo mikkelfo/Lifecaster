@@ -23,10 +23,9 @@ from lifecaster.preprocessing import extract_specs, process_dataset  # noqa: E40
 # %% [markdown]
 # # WHERE TO SAVE OUR FILES
 
-DATA_FOLDER = FPATH.DATA / "lifecaster"
+DATA_FOLDER = FPATH.DATA / "lifecaster_data"  # source_dir in configs/
 DATA_FOLDER.mkdir(exist_ok=True)
-SAMPLE_FOLDER = "lifecaster"
-sample_path = FPATH.DATA / SAMPLE_FOLDER
+sample_path = DATA_FOLDER
 # %%
 
 CHUNK_SIZE = 50_000_000
