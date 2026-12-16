@@ -1,6 +1,7 @@
 import warnings
 
 import hydra
+import polars as pl
 import torch
 import torch.distributed as dist
 from lightning.pytorch import Trainer, seed_everything
@@ -128,6 +129,16 @@ def main(cfg: DictConfig) -> None:
             version=cfg.run_id,
         )
         trainer.test(lightning_module, datamodule=data_module, ckpt_path="best")
+        outputs = trainer.predict(
+            lightning_module, datamodule=data_module, ckpt_path="best"
+        )
+        if trainer.is_global_zero:  # the test set isn't sharded, so rank 0 has everyone
+            preds_dir = FPATH.DATA / cfg.paths.source_dir / "predictions"
+            preds_dir.mkdir(exist_ok=True)
+            preds = pl.concat(
+                [pl.DataFrame(o) for o in outputs], how="vertical_relaxed"
+            )
+            preds.write_parquet(preds_dir / f"{cfg.data.outcome_name}.parquet")
 
     if dist.is_initialized():
         dist.destroy_process_group()

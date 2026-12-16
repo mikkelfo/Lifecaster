@@ -74,10 +74,10 @@ class FinetuneModule(BaseModule):
         self.val_metrics = self.configure_metrics("val")
         self.criterion = torch.nn.BCEWithLogitsLoss()
 
-    def configure_metrics(self, prefix: str):
-        """Sets up one metric per (pred_time, prediction_window) cell. pred_times name the
-        PREDICT tokens counted from the most recent one (pred_times[-1] = last token);
-        a null axis is pooled instead of split"""
+    def cells(self):
+        """((time_idx, name), (window_idx, name)) per (pred_time, prediction_window) cell.
+        pred_times name the PREDICT tokens counted from the most recent one
+        (pred_times[-1] = last token); a null axis is pooled instead of split"""
         if self.pred_times is not None:
             n = len(self.pred_times)
             times = [(i - n, f"_time{t}") for i, t in enumerate(self.pred_times)]
@@ -89,21 +89,21 @@ class FinetuneModule(BaseModule):
             ]
         else:
             windows = [(None, "")]  # don't split: the single case-status target
+        return [(t, w) for t in times for w in windows]
 
+    def configure_metrics(self, prefix: str):
+        """Sets up one metric per (pred_time, prediction_window) cell"""
         metrics = {}
         for name, func in [
             ("AUROC", binary_auroc),
             ("AUPRC", binary_average_precision),
         ]:
-            for time_idx, time_name in times:
-                for window_idx, window_name in windows:
-                    metrics[f"{prefix}/{name}{time_name}{window_name}"] = (
-                        TimepointMetric(
-                            metric_func=func,
-                            pred_time=time_idx,
-                            prediction_window=window_idx,
-                        )
-                    )
+            for (time_idx, time_name), (window_idx, window_name) in self.cells():
+                metrics[f"{prefix}/{name}{time_name}{window_name}"] = TimepointMetric(
+                    metric_func=func,
+                    pred_time=time_idx,
+                    prediction_window=window_idx,
+                )
         return MetricCollection(metrics)
 
     def standard_step(
@@ -149,6 +149,20 @@ class FinetuneModule(BaseModule):
 
     def test_step(self, batch, batch_idx):
         return self.validation_step(batch, batch_idx)
+
+    def predict_step(self, batch, batch_idx):
+        """Logits and targets per cell, keyed like the metrics (e.g. logits_time-1y,
+        target_window5). A pooled time axis uses each person's last PREDICT token"""
+        logits, labels = self.model(batch)
+        out = {"person_id": batch["person_id"]}
+        for (t, time_name), (w, window_name) in self.cells():
+            t, w = (-1 if t is None else t), (0 if w is None else w)
+            has_slot = logits.size(1) >= -t  # this batch may have fewer PREDICT slots
+            for key, x in [("logits", logits), ("target", labels)]:
+                out[f"{key}{time_name}{window_name}"] = (
+                    x[:, t, w].tolist() if has_slot else [None] * x.size(0)
+                )
+        return out
 
     def on_test_epoch_end(self):
         self.on_validation_epoch_end()

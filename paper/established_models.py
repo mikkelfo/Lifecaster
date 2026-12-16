@@ -196,6 +196,17 @@ def predict_rows(F, cols, h, model=None, score=None):
     )
 
 
+def load_preds(outcome):
+    """Lifecaster test predictions from scripts/finetune.py, renamed to target{h}/pred{h}.
+    Backward tasks are keyed by PREDICT time (_time-{h}y), forward tasks by window (_window{h})."""
+    rename = {}
+    for h in HORIZONS:
+        for cell in (f"_time-{h}y", f"_window{h}"):
+            rename |= {f"logits{cell}": f"pred{h}", f"target{cell}": f"target{h}"}
+    df = pl.read_parquet(PREDS / f"{outcome}.parquet").rename(rename, strict=False)
+    return df.with_columns(pl.col(r"^target\d+$").replace(-100, None))
+
+
 def combine(reference, outputs):
     """reference: Lifecaster frame (person_id, target{h}, pred{h}).
     outputs: {(model, type): {h: frame from predict_rows}}. Returns one long frame, Lifecaster first."""
@@ -634,7 +645,7 @@ for h in HORIZONS:
         F, list(elixhauser), h, score=lambda X: X.sum_horizontal()
     )
 
-dm = pl.read_parquet(PREDS / "Death.parquet")
+dm = load_preds("Death")
 save("mortality", combine(dm, outputs), "Mortality", bootstrap_auc)
 
 
@@ -764,7 +775,7 @@ sex = info.select("person_id", Sc=pl.col("female").str.contains("1").cast(pl.Int
 CHADS = r"CHA$_2$DS$_2$-VASc"
 outputs = {(CHADS, "Random forest"): {}, (CHADS, "Point score"): {}}
 for h in HORIZONS:
-    rows_h = make_rows(NVAF_stroke, h, forward=True)
+    rows_h = make_rows(NVAF_stroke, h)
     F = ever_before(rows_h, chads_events).join(
         sex, on="person_id", how="left", maintain_order="left"
     )
@@ -775,7 +786,7 @@ for h in HORIZONS:
         F, CHADS_COLS, h, score=cha2ds2vasc_score
     )
 
-dm = pl.read_parquet(PREDS / "NVAF_stroke.parquet")
+dm = load_preds("NVAF_stroke")
 save("stroke", combine(dm, outputs), "Stroke", bootstrap_auc)
 
 
@@ -851,7 +862,7 @@ for h in HORIZONS:
         F, FER_COLS, h, model=RandomForestClassifier(random_state=42)
     )
 
-dm = pl.read_parquet(PREDS / "fertility.parquet")
+dm = load_preds("fertility")
 save("fertility", combine(dm, outputs), "Fertility", bootstrap_auc)
 
 
@@ -1017,20 +1028,20 @@ OX_COLS = [
 
 outputs = {("OxRec", "Random forest"): {}, ("OxRec", "Cox model"): {}}
 for h in HORIZONS:
-    F = oxrec_features(make_rows(oxrec, h, forward=True))
+    F = oxrec_features(make_rows(oxrec, h))
     outputs["OxRec", "Random forest"][h] = predict_rows(
         F, OX_COLS, h, model=RandomForestClassifier(random_state=42)
     )
     outputs["OxRec", "Cox model"][h] = predict_rows(F, OX_COLS, h, score=oxrec_score)
 
-dm = pl.read_parquet(PREDS / "oxrec.parquet")
+dm = load_preds("oxrec")
 save("crime", combine(dm, outputs), "Violent reoffending", bootstrap_auc)
 
 
 # Cardiovascular disease: Lifecaster C-index vs the published SCORE2 C-index
 
 cvd2014 = pl.read_parquet(DATA / "outcomes_benchmark" / "cvd2014.parquet")
-preds = pl.read_parquet(PREDS / "cvd2014.parquet")
+preds = load_preds("cvd2014")
 periods = pl.read_parquet(DATA / "cohort" / "periods.parquet")
 
 cvd = (
@@ -1138,7 +1149,7 @@ for h in HORIZONS:
         F, ALL_COLS, h, model=LinearRegression()
     )
 
-dm = pl.read_parquet(PREDS / "log_earnings.parquet")
+dm = load_preds("log_earnings")
 save(
     "earnings",
     combine(dm, outputs),
