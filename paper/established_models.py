@@ -15,6 +15,7 @@ from sklearn.linear_model import LinearRegression
 from tqdm import tqdm
 
 from lifecaster.paths import FPATH
+from lifecaster.utils import calc_ages
 
 DATA = FPATH.DATA / "lifecaster_data"  # same source_dir as configs/finetune.yaml
 PREDS = DATA / "predictions"  # Lifecaster test predictions, one file per outcome
@@ -32,21 +33,6 @@ test = pl.read_parquet(DATA / "cohort" / "test.parquet")
 
 
 # Features
-
-
-def calc_ages(date_col):
-    return (
-        pl.when(
-            (pl.col("birthday").dt.month() > pl.col(date_col).dt.month())
-            | (
-                (pl.col("birthday").dt.month() == pl.col(date_col).dt.month())
-                & (pl.col("birthday").dt.day() > pl.col(date_col).dt.day())
-            )
-        )
-        .then((pl.col(date_col).dt.year() - pl.col("birthday").dt.year()) - 1)
-        .otherwise((pl.col(date_col).dt.year() - pl.col("birthday").dt.year()))
-        .alias("age")
-    )
 
 
 def starts_with_any(col, prefix, codes):
@@ -775,7 +761,7 @@ sex = info.select("person_id", Sc=pl.col("female").str.contains("1").cast(pl.Int
 CHADS = r"CHA$_2$DS$_2$-VASc"
 outputs = {(CHADS, "Random forest"): {}, (CHADS, "Point score"): {}}
 for h in HORIZONS:
-    rows_h = make_rows(NVAF_stroke, h)
+    rows_h = make_rows(NVAF_stroke, h, forward=True)
     F = ever_before(rows_h, chads_events).join(
         sex, on="person_id", how="left", maintain_order="left"
     )
@@ -1028,7 +1014,7 @@ OX_COLS = [
 
 outputs = {("OxRec", "Random forest"): {}, ("OxRec", "Cox model"): {}}
 for h in HORIZONS:
-    F = oxrec_features(make_rows(oxrec, h))
+    F = oxrec_features(make_rows(oxrec, h, forward=True))
     outputs["OxRec", "Random forest"][h] = predict_rows(
         F, OX_COLS, h, model=RandomForestClassifier(random_state=42)
     )

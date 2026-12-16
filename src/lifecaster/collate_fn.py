@@ -252,15 +252,3 @@ class PredictCensorCollate(CensorCollate, PredictCollate):
     """Combines Censor with Predict
     This is the standard finetuning collate
     """
-
-
-class TargetPredictCensorCollate(PredictCensorCollate):
-    """For pre-defined targets"""
-
-    def _create_targets(self, outcome_info):
-        return self.pad(
-            [torch.tensor(outcome["target"]) for outcome in outcome_info],
-            dtype=torch.float32,
-            padding_value=-100,
-            padding_side="left",
-        )

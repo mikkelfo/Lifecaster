@@ -1,5 +1,3 @@
-from typing import Callable, Optional
-
 import torch
 from torchmetrics import Metric
 from torchmetrics.utilities.data import dim_zero_cat
@@ -12,9 +10,9 @@ class TimepointMetric(Metric):
 
     def __init__(
         self,
-        metric_func: Callable,
-        pred_time: Optional[int] = None,
-        prediction_window: Optional[int] = None,
+        metric_func,
+        pred_time: int | None = None,
+        prediction_window: int | None = None,
         ignore_index=-100,
     ):
         super().__init__()
@@ -39,10 +37,10 @@ class TimepointMetric(Metric):
             labels = labels[:, self.pred_time, self.prediction_window]
         mask = (labels != self.ignore_index) & (~labels.isnan())
         self.logits.append(logits[mask])
-        self.labels.append(labels[mask].to(torch.int32))
+        self.labels.append(labels[mask])
 
     def compute(self):
         x, y = dim_zero_cat(self.logits), dim_zero_cat(self.labels)
         if y.numel() == 0 or y.min() == y.max():
             return torch.tensor(torch.nan, device=x.device)
-        return self.metric_func(x, y)
+        return self.metric_func(x, y.to(torch.int32))
