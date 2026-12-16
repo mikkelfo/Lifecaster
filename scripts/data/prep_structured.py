@@ -61,7 +61,7 @@ df_person_birthday = sample.rename({"birthday": "_birthday"})
 #
 # DATASET NAME: Final name of file will be FNAME_PREFIX DATASET NAME
 #
-# dump_path: Path to raw data
+# The raw data is read from FPATH.DUMP_DIR / "DATASET NAME.parquet"
 #
 # date_col_name: Which col to use as ordering column
 #
@@ -82,7 +82,6 @@ df_person_birthday = sample.rename({"birthday": "_birthday"})
 # ~~~
 # dataset_configs = {
 #     DATASET NAME: {
-#      "dump_path" : PATH TO FILE,
 #         "date_col_name": COL TO USE AS DATE,
 #         "overall_group_name": SOME_STRING,
 #         "columns": {
@@ -93,7 +92,6 @@ df_person_birthday = sample.rename({"birthday": "_birthday"})
 #         }
 #      },
 #     DATASET NAME: {
-#         "dump_path" : PATH TO FILE,
 #         "date_col_name": COL TO USE AS DATE,
 #         "overall_group_name": SOME_STRING,
 #         "columns": {
@@ -117,7 +115,6 @@ wellbeing_n_bins = 10
 dataset_configs = {
     # ---------------------------------- DEMOGRAPHICS ----------------------------------
     "background": {
-        "dump_path": FPATH.DUMP_DIR / "all_background_strings.parquet",
         "date_col_name": "birthday",
         "overall_group_name": "DEM",
         "columns": {
@@ -135,7 +132,6 @@ dataset_configs = {
         },
     },
     "marital_status": {
-        "dump_path": FPATH.DUMP_DIR / "bef_marital_status.parquet",
         "date_col_name": "civ_vfra",
         "overall_group_name": "DEM",
         "columns": {
@@ -143,7 +139,6 @@ dataset_configs = {
         },
     },
     "migration": {
-        "dump_path": FPATH.DUMP_DIR / "lifelines_immigration_emmigration.parquet",
         "date_col_name": "event_date",
         "overall_group_name": "DEM",
         "columns": {
@@ -151,7 +146,6 @@ dataset_configs = {
         },
     },
     "family_births_deaths": {
-        "dump_path": FPATH.DUMP_DIR / "family_events.parquet",
         "date_col_name": "event_date",
         "overall_group_name": "DEM",
         "columns": {
@@ -160,7 +154,6 @@ dataset_configs = {
         },
     },
     "address_change": {
-        "dump_path": FPATH.DUMP_DIR / "befbop_befadr_DUMP.parquet",
         "date_col_name": "bop_vfra",
         "overall_group_name": "DEM",
         "columns": {
@@ -168,7 +161,6 @@ dataset_configs = {
         },
     },
     "bef_updates": {
-        "dump_path": FPATH.DUMP_DIR / "bef_update.parquet",
         "date_col_name": "referencetid",
         "overall_group_name": "DEM",
         "columns": {
@@ -182,7 +174,6 @@ dataset_configs = {
     },
     # ---------------------------------- LABOUR & INCOME ----------------------------------
     "akm": {
-        "dump_path": FPATH.DUMP_DIR / "akm_long.parquet",
         "date_col_name": "referencetid",
         "overall_group_name": "LAB",
         "columns": {
@@ -207,7 +198,6 @@ dataset_configs = {
         },
     },
     "ind": {
-        "dump_path": FPATH.DUMP_DIR / "ind_DUMP_AUGMENTED.parquet",
         "date_col_name": "referencetid",
         "overall_group_name": "LAB",
         "columns": {
@@ -243,7 +233,6 @@ dataset_configs = {
         },
     },
     "amrun": {
-        "dump_path": FPATH.DUMP_DIR / "amrun_DUMP_AUGMENTED.parquet",
         "date_col_name": "date_to",
         "overall_group_name": "LAB",
         "columns": {
@@ -266,7 +255,6 @@ dataset_configs = {
     },
     # ---------------------------------- HEALTH ----------------------------------
     "lpr": {
-        "dump_path": FPATH.DUMP_DIR / "lpr_combined_DUMP_augmented_adaptrunc.parquet",
         "date_col_name": "dato_start",
         "overall_group_name": "HEA",
         "columns": {
@@ -276,7 +264,6 @@ dataset_configs = {
         },
     },
     "lmdb": {
-        "dump_path": FPATH.DUMP_DIR / "LMDB_DUMP_AUGMENTED.parquet",
         "date_col_name": "eksd",
         "overall_group_name": "HEA",
         "columns": {
@@ -287,8 +274,6 @@ dataset_configs = {
         },
     },
     "sygesik": {
-        "dump_path": FPATH.DUMP_DIR
-        / "sygesikring_combined_DUMP_AUGMENTED_adaptrunc.parquet",
         "date_col_name": "date_col",
         "overall_group_name": "HEA",
         "columns": {
@@ -299,7 +284,6 @@ dataset_configs = {
     },
     # ---------------------------------- EDUCATION ----------------------------------
     "primary_school_grades": {
-        "dump_path": FPATH.DUMP_DIR / "udfk_DUMP_AUGMENTED.parquet",
         "date_col_name": "datetime",
         "overall_group_name": "EDU",
         "columns": {
@@ -308,7 +292,6 @@ dataset_configs = {
         },
     },
     "high_school_grades": {
-        "dump_path": FPATH.DUMP_DIR / "karakter_gym_f_DUMP.parquet",
         "date_col_name": "date_col",
         "overall_group_name": "EDU",
         "columns": {
@@ -318,7 +301,6 @@ dataset_configs = {
         },
     },
     "higher_ed_grades": {
-        "dump_path": FPATH.DUMP_DIR / "karakter_univid_fag_DUMP.parquet",
         "date_col_name": "bedommelsesdato",
         "overall_group_name": "EDU",
         "columns": {
@@ -327,7 +309,6 @@ dataset_configs = {
         },
     },
     "enrollment": {
-        "dump_path": FPATH.DUMP_DIR / "elev3_enrollment_DUMP_AUGMENTED.parquet",
         "date_col_name": "elev3_vfra",
         "overall_group_name": "EDU",
         "columns": {
@@ -339,7 +320,6 @@ dataset_configs = {
         },
     },
     "graduation": {
-        "dump_path": FPATH.DUMP_DIR / "elev3_graduation_DUMP_AUGMENTED.parquet",
         "date_col_name": "elev3_vtil",
         "overall_group_name": "EDU",
         "columns": {
@@ -352,7 +332,6 @@ dataset_configs = {
         },
     },
     "diploma_grades": {
-        "dump_path": FPATH.DUMP_DIR / "karakter_udd_DUMP_AUGMENTED.parquet",
         "date_col_name": "karakter_udd_vtil",
         "overall_group_name": "EDU",
         "columns": {
@@ -363,7 +342,6 @@ dataset_configs = {
         },
     },
     "qualifications": {
-        "dump_path": FPATH.DUMP_DIR / "kvalifikation_DUMP_AUGMENTED.parquet",
         "date_col_name": "kvalifikation_vfra",
         "overall_group_name": "EDU",
         "columns": {
@@ -373,7 +351,6 @@ dataset_configs = {
         },
     },
     "wellbeing": {
-        "dump_path": FPATH.DUMP_DIR / "wellbeing_patchwork_DUMP_AUGMENTED.parquet",
         "date_col_name": "event_date",
         "overall_group_name": "EDU",
         "columns": {
@@ -386,7 +363,6 @@ dataset_configs = {
         },
     },
     "national_tests": {
-        "dump_path": FPATH.DUMP_DIR / "DNT_DUMP_AUGMENTED.parquet",
         "date_col_name": "event_date",
         "overall_group_name": "EDU",
         "columns": {
@@ -395,7 +371,6 @@ dataset_configs = {
         },
     },
     "absences": {
-        "dump_path": FPATH.DUMP_DIR / "fravaer_stil_DUMP_AUGMENTED.parquet",
         "date_col_name": "event_date",
         "overall_group_name": "EDU",
         "columns": {
@@ -408,7 +383,6 @@ dataset_configs = {
     },
     # ---------------------------------- SOCIAL CONDITIONS ----------------------------------
     "decisions": {
-        "dump_path": FPATH.DUMP_DIR / "kraf_fse_DUMP_AUGMENTED_adaptrunc.parquet",
         "date_col_name": "afgoedto",
         "overall_group_name": "SOC",
         "columns": {
@@ -426,7 +400,6 @@ dataset_configs = {
         },
     },
     "charges": {
-        "dump_path": FPATH.DUMP_DIR / "krsi_fse_DUMP_AUGMENTED_adaptrunc.parquet",
         "date_col_name": "sigtdto",
         "overall_group_name": "SOC",
         "columns": {
@@ -435,7 +408,6 @@ dataset_configs = {
         },
     },
     "conferred_charges": {
-        "dump_path": FPATH.DUMP_DIR / "krko_fse_DUMP_AUGMENTED_adaptrunc.parquet",
         "date_col_name": "afg_afgoedto",
         "overall_group_name": "SOC",
         "columns": {
@@ -444,7 +416,6 @@ dataset_configs = {
         },
     },
     "minor_charges": {
-        "dump_path": FPATH.DUMP_DIR / "krms_DUMP_AUGMENTED_adaptrunc.parquet",
         "date_col_name": "sigtdto",
         "overall_group_name": "SOC",
         "columns": {
@@ -453,7 +424,6 @@ dataset_configs = {
         },
     },
     "victims": {
-        "dump_path": FPATH.DUMP_DIR / "krof_fse_DUMP_AUGMENTED_adaptrunc.parquet",
         "date_col_name": "ofr_gerfradt",
         "overall_group_name": "SOC",
         "columns": {
@@ -462,7 +432,6 @@ dataset_configs = {
         },
     },
     "jail_parole_start": {
-        "dump_path": FPATH.DUMP_DIR / "fse_jail_parole_start_adaptrunc.parquet",
         "date_col_name": "fgsldto",
         "overall_group_name": "SOC",
         "columns": {
@@ -473,7 +442,6 @@ dataset_configs = {
         },
     },
     "jail_end": {
-        "dump_path": FPATH.DUMP_DIR / "fse_jail_end.parquet",
         "date_col_name": "loesldto",
         "overall_group_name": "SOC",
         "columns": {
@@ -481,7 +449,6 @@ dataset_configs = {
         },
     },
     "parole_end": {
-        "dump_path": FPATH.DUMP_DIR / "fse_parole_end.parquet",
         "date_col_name": "prvsldto",
         "overall_group_name": "SOC",
         "columns": {
@@ -489,7 +456,6 @@ dataset_configs = {
         },
     },
     "out_of_home_placements": {
-        "dump_path": FPATH.DUMP_DIR / "buaf_DUMP_AUGMENTED.parquet",
         "date_col_name": "event_date",
         "overall_group_name": "SOC",
         "columns": {
@@ -499,7 +465,6 @@ dataset_configs = {
         },
     },
     "preventative_measures_start": {
-        "dump_path": FPATH.DUMP_DIR / "bufo_start_DUMP_AUGMENTED.parquet",
         "date_col_name": "sag_vfra",
         "overall_group_name": "SOC",
         "columns": {
@@ -508,7 +473,6 @@ dataset_configs = {
         },
     },
     "preventative_measures_end": {
-        "dump_path": FPATH.DUMP_DIR / "bufo_end_DUMP_AUGMENTED.parquet",
         "date_col_name": "sag_vtil",
         "overall_group_name": "SOC",
         "columns": {
@@ -517,13 +481,11 @@ dataset_configs = {
         },
     },
     "drug_treatment_start": {
-        "dump_path": FPATH.DUMP_DIR / "smdb_ibib_start_DUMP_AUGMENTED.parquet",
         "date_col_name": "ydelsestartdato",
         "overall_group_name": "SOC",
         "columns": {"start_drug_service": {"prefix_colname": True}},
     },
     "drug_treatment_end": {
-        "dump_path": FPATH.DUMP_DIR / "smdb_ibib_end_DUMP_AUGMENTED.parquet",
         "date_col_name": "ydelseslutdato",
         "overall_group_name": "SOC",
         "columns": {"end_drug_service": {"prefix_colname": True}},
@@ -565,7 +527,7 @@ for fname, config in dataset_configs.items():
     output_path = DATA_FOLDER / f"{fname}.parquet"
     # Call process_dataset with the extracted specs
     process_dataset(
-        dump_path=config["dump_path"],
+        dump_path=FPATH.DUMP_DIR / f"{fname}.parquet",
         person_subsample=PERSON_ID_SUBSAMPLE,
         truncation_specs=truncation_specs,
         cols_to_prefix_colname=cols_to_prefix_colname,

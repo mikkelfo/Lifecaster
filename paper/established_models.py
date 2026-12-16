@@ -443,7 +443,7 @@ employment = (
     .unique(subset=["person_id", "date_col"])
 )
 education = (
-    pl.read_parquet(FPATH.DUMP_DIR / "elev3_DUMP_augmented.parquet")
+    pl.read_parquet(FPATH.DUMP_DIR / "education.parquet")
     .filter(pl.col("komp").is_in([1, 3, 7]))
     .filter(~pl.col("audd").is_in([0, 9999]))
 )
@@ -807,7 +807,7 @@ parity = (
 )
 family = (
     pl.read_parquet(
-        FPATH.DUMP_DIR / "bef_DUMP.parquet",
+        FPATH.DUMP_DIR / "bef.parquet",
         columns=["person_id", "referencetid", "familie_id", "familie_type"],
     )
     .rename({"referencetid": "date_col"})
@@ -867,7 +867,7 @@ immigrant = pl.read_parquet(
 
 VIOLENT_CODES = ["11", "12", "1312", "1380"]
 jail_state = (
-    pl.read_parquet(FPATH.DUMP_DIR / "krin_fse_DUMP.parquet")
+    pl.read_parquet(FPATH.DUMP_DIR / "sentences.parquet")
     .cast({"ind_ger7": pl.Int64})
     .cast({"ind_ger7": pl.String})
     .filter(
@@ -903,13 +903,13 @@ ind = (
 )
 
 psyk = (
-    pl.read_parquet(FPATH.DUMP_DIR / "psykadm_DUMP.parquet")
+    pl.read_parquet(FPATH.DUMP_DIR / "psychiatric_admissions.parquet")
     .drop("dato_slut")
     .cast({"dato_start": pl.Datetime("us")})
     .filter(pl.col("aktionsdiagnose").str.starts_with("DF"))
 )
 lpr_psych = pl.read_parquet(
-    FPATH.DUMP_DIR / "lpr_combined_DUMP_augmented_UPDATED.parquet",
+    FPATH.DUMP_DIR / "lpr_psych.parquet",
     columns=["person_id", "aktionsdiagnose", "dato_start"],
 ).filter(pl.col("aktionsdiagnose").str.starts_with("DF"))
 psych = (
@@ -1086,7 +1086,7 @@ akm_le = employment.join(log_earnings, on="person_id", how="semi")
 edu_le = education.join(log_earnings, on="person_id", how="semi")
 income = (
     pl.read_parquet(
-        FPATH.DUMP_DIR / "ind_DUMP.parquet",
+        FPATH.DUMP_DIR / "income.parquet",
         columns=["person_id", "referencetid", "perindkialt_13"],
     )
     .rename({"referencetid": "date_col", "perindkialt_13": "income"})
