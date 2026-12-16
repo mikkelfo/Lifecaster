@@ -1,6 +1,6 @@
 import math
 from pathlib import Path
-from typing import Any, List, Optional, Tuple
+from typing import Any
 
 import polars as pl
 import pyarrow.compute as pc
@@ -8,19 +8,18 @@ import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 from tqdm import tqdm
 
-from lifecaster.chunking import write_dataset_to_parquet_in_batches
 from lifecaster.paths import FPATH
 
 
-def unique_preserve_order(lst: List[Any]) -> List[Any]:
+def unique_preserve_order(lst: list[Any]) -> list[Any]:
     """
     Return unique elements in a list while preserving their original order.
 
     Args:
-        lst (List[Any]): A list of elements.
+        lst (list[Any]): A list of elements.
 
     Returns:
-        List[Any]: A list of unique elements in the order they appear.
+        list[Any]: A list of unique elements in the order they appear.
     """
     seen = set()
     return [c for c in lst if not (c in seen or seen.add(c))]
@@ -132,14 +131,14 @@ def bin_column_grouped_by_year(
 
 
 def truncate_columns(
-    df: pl.DataFrame, truncations_specs: list[Tuple[str, int]]
+    df: pl.DataFrame, truncations_specs: list[tuple[str, int]]
 ) -> pl.DataFrame:
     """
     Truncate values in specified columns to the given cutoff lengths.
 
     Args:
         df (pl.DataFrame): The input DataFrame.
-        truncations_specs (list[Tuple[str, int]]): List of tuples of colname-truncation length to process.
+        truncations_specs (list[tuple[str, int]]): list of tuples of colname-truncation length to process.
 
     Returns:
         pl.DataFrame: The modified DataFrame with truncated columns.
@@ -147,6 +146,35 @@ def truncate_columns(
     for col, cutoff in truncations_specs:
         df = df.with_columns(pl.col(col).cast(pl.Utf8).str.slice(0, cutoff).alias(col))
     return df
+
+
+def adaptive_truncation_mapping(
+    codes: pl.Series, threshold: int, levels: list[int], prefix: str | None = None
+) -> dict[str, str]:
+    """
+    Maps each code to the longest prefix (of the lengths in `levels`) whose not-yet-mapped codes
+    together occur at least `threshold` times. Codes that never reach it, and codes not starting
+    with `prefix`, map to themselves.
+    A prefix token therefore means "codes under it not kept at a more specific level".
+
+    Apply with `df.with_columns(pl.col(col).replace_strict(mapping))`.
+    """
+    levels = sorted({n for n in levels if n > 0})
+    if not levels:
+        raise ValueError("levels must contain positive integers")
+    freq = dict(codes.drop_nulls().value_counts().iter_rows())
+    mapping = {c: c for c in freq if prefix and not c.startswith(prefix)}
+
+    for n in reversed(levels):  # most specific first
+        groups: dict[str, list[str]] = {}
+        for c in freq:
+            if c not in mapping and len(c) >= n:
+                groups.setdefault(c[:n], []).append(c)
+        for group, members in groups.items():
+            if sum(freq[c] for c in members) >= threshold:
+                mapping.update(dict.fromkeys(members, group))
+
+    return {c: mapping.get(c, c) for c in freq}
 
 
 def prefix_col_name(df: pl.LazyFrame, cols: list[str]) -> pl.LazyFrame:
@@ -157,7 +185,7 @@ def prefix_col_name(df: pl.LazyFrame, cols: list[str]) -> pl.LazyFrame:
 
     Args:
         df (pl.LazyFrame): The input LazyFrame.
-        cols (list[str]): List of column names to process.
+        cols (list[str]): list of column names to process.
 
     Returns:
         pl.LazyFrame: The modified LazyFrame.
@@ -175,7 +203,7 @@ def prefix_col_name_keep_nulls(df: pl.DataFrame, cols: list[str]) -> pl.DataFram
 
     Args:
         df (pl.DataFrame): The input DataFrame.
-        cols (list[str]): List of column names to process.
+        cols (list[str]): list of column names to process.
 
     Returns:
         pl.DataFrame: The modified DataFrame with prefixed non-null values.
@@ -199,7 +227,7 @@ def prefix_value_keep_nulls(
 
     Args:
         df (pl.DataFrame): The input DataFrame.
-        cols (: list[(str, str)]): List of tuples with column names and values.
+        cols (: list[(str, str)]): list of tuples with column names and values.
 
     Returns:
         pl.DataFrame: The modified DataFrame with prefixed non-null values.
@@ -215,17 +243,17 @@ def prefix_value_keep_nulls(
 
 
 def concat_datasets(
-    datasets: List[ds.Dataset],
+    datasets: list[ds.Dataset],
     output_file_path: Path,
-    truncation_specs: List[Tuple[str, int]],
-    cols_to_prefix_colname: List[str],
-    cols_to_prefix_value: List[Tuple[str, str]],
-    cols_overall_binned: List[str],
-    cols_yearly_binned: List[str],
-    cols_unchanged: List[str],
+    truncation_specs: list[tuple[str, int]],
+    cols_to_prefix_colname: list[str],
+    cols_to_prefix_value: list[tuple[str, str]],
+    cols_overall_binned: list[str],
+    cols_yearly_binned: list[str],
+    cols_unchanged: list[str],
     date_col: str,
     chunk_size: int = 200_000_000,
-    overall_group_name: Optional[str] = None,
+    overall_group_name: str | None = None,
 ) -> None:
     """
     Reads chunks from multiple Parquet files using dataset.take in chunks, applies truncation and prefixing only on the first chunk of the
@@ -233,16 +261,16 @@ def concat_datasets(
     Only specific columns (prefixed, binned, unchanged) are kept in the final output.
 
     Args:
-        datasets (ds.Dataset): List of Datasets to process and concat.
+        datasets (ds.Dataset): list of Datasets to process and concat.
         output_file_path (Path): Path to the output Parquet file.
-        truncation_specs (List[Tuple[str, int]]): Columns to truncate and their respective lengths.
-        cols_to_prefix_colname (List[str]): Columns to prefix non-null values with column name.
-        cols_to_prefix_value (List[Tuple[str, str]): Columns to prefix non-null values with value.
-        cols_binned (List[str]): Columns to be binned and kept in the output.
-        cols_unchanged (List[str]): Columns to keep unchanged in the output.
+        truncation_specs (list[tuple[str, int]]): Columns to truncate and their respective lengths.
+        cols_to_prefix_colname (list[str]): Columns to prefix non-null values with column name.
+        cols_to_prefix_value (list[tuple[str, str]): Columns to prefix non-null values with value.
+        cols_binned (list[str]): Columns to be binned and kept in the output.
+        cols_unchanged (list[str]): Columns to keep unchanged in the output.
         date_col (str): Column to be renamed to 'date_col'.
         chunk_size (int): Number of rows to read per chunk. Default 100,000,000.
-        overall_group_name (Optional(str)): Overall group name to prefix onto all values.
+        overall_group_name (Optional[str]): Overall group name to prefix onto all values.
     """
     individual_total_rows = [dataset.count_rows() for dataset in datasets]
     total_rows = individual_total_rows[0]
@@ -385,32 +413,32 @@ def write_person_id_birthday_filtered_dataset(
 
 def process_dataset(
     dump_path: Path,
-    person_subsample: List[int],
-    truncation_specs: List[Tuple[str, int]],
-    cols_to_prefix_colname: List[str],
-    cols_to_prefix_value: List[Tuple[str, str]],
-    overall_binning_specs: List[Tuple[str, int]],
-    yearly_binning_specs: List[Tuple[str, str, int]],
-    cols_unchanged: List[str],
+    person_subsample: list[int],
+    truncation_specs: list[tuple[str, int]],
+    cols_to_prefix_colname: list[str],
+    cols_to_prefix_value: list[tuple[str, str]],
+    overall_binning_specs: list[tuple[str, int]],
+    yearly_binning_specs: list[tuple[str, str, int]],
+    cols_unchanged: list[str],
     date_col_name: str,
     output_file_path: Path,
     df_remove_pre_date_events: pl.DataFrame,
-    overall_group_name: Optional[str] = None,
-    chunk_size: Optional[int] = 200_000_000,
-    temp_files: Optional[Path] = FPATH.TEMP_FILES,
+    overall_group_name: str | None = None,
+    chunk_size: int | None = 200_000_000,
+    temp_files: Path | None = FPATH.TEMP_FILES,
 ) -> None:
     """
     Processes the dataset by filtering, binning, and concatenating datasets.
 
     Args:
         dump_path (Path): (Path) Path to the original dataset dump.
-        person_subsample (List[int]): List of person IDs to filter.
-        truncation_specs (List[Tuple[str, int]]):  Specifications for truncating columns.
-        cols_to_prefix_colname (List[str]):  Columns to prefix with their name.
-        cols_to_prefix_value (List[Tuple[str, str]]): Columns to prefix with a fixed value.
-        binning_specs (List[Tuple[str, int]]): Columns and the bin amount.
-        binning_group_by (List[Tuple[str, str, int]]): List of tuples with (column_to_bin, n_bins, grouping_col). Grouping_col should be the date col, as it extracts the year from this
-        cols_unchanged (List[str]): Columns to leave unchanged.
+        person_subsample (list[int]): list of person IDs to filter.
+        truncation_specs (list[tuple[str, int]]):  Specifications for truncating columns.
+        cols_to_prefix_colname (list[str]):  Columns to prefix with their name.
+        cols_to_prefix_value (list[tuple[str, str]]): Columns to prefix with a fixed value.
+        binning_specs (list[tuple[str, int]]): Columns and the bin amount.
+        binning_group_by (list[tuple[str, str, int]]): list of tuples with (column_to_bin, n_bins, grouping_col). Grouping_col should be the date col, as it extracts the year from this
+        cols_unchanged (list[str]): Columns to leave unchanged.
         date_col_name (str):  Name of the date column.
         output_file_path (Path): Path for the final output file.
         df_remove_pre_date_events (Optional[pl.DataFrame]): DataFrame used for filtering.
