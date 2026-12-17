@@ -906,7 +906,7 @@ psyk = (
     .filter(pl.col("aktionsdiagnose").str.starts_with("DF"))
 )
 lpr_psych = pl.read_parquet(
-    FPATH.DUMP_DIR / "lpr_psych.parquet",
+    FPATH.DUMP_DIR / "lpr.parquet",
     columns=["person_id", "aktionsdiagnose", "dato_start"],
 ).filter(pl.col("aktionsdiagnose").str.starts_with("DF"))
 psych = (
@@ -1120,7 +1120,7 @@ outputs = {
 }
 for h in HORIZONS:
     F = mincer_features(
-        make_rows(log_earnings, h, target=pl.col("outcome"))
+        make_rows(log_earnings, h, target=pl.col("target").list.first())
     )  # continuous target
     outputs["Mincer", "Random forest"][h] = predict_rows(
         F, MINCER_COLS, h, model=RandomForestRegressor(random_state=42)

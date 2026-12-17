@@ -50,6 +50,22 @@ def calculate_abspos(
     return (date_col - origin_point).dt.total_seconds() / 60 / 60  # hours
 
 
+def calc_ages(date_col):
+    """Age in whole years at date_col (needs a `birthday` column), named age"""
+    return (
+        pl.when(
+            (pl.col("birthday").dt.month() > pl.col(date_col).dt.month())
+            | (
+                (pl.col("birthday").dt.month() == pl.col(date_col).dt.month())
+                & (pl.col("birthday").dt.day() > pl.col(date_col).dt.day())
+            )
+        )
+        .then((pl.col(date_col).dt.year() - pl.col("birthday").dt.year()) - 1)
+        .otherwise((pl.col(date_col).dt.year() - pl.col("birthday").dt.year()))
+        .alias("age")
+    )
+
+
 def create_weights(outcomes: list[int], op=lambda x: x, pprint=True) -> list[float]:
     """
     Creates weights for a outcome list to be used in a WeightedRandomSampler.
