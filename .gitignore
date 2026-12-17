@@ -6,3 +6,5 @@
 checkpoints/
 logs/
 outputs/
+.venv
+slurm-logs/
