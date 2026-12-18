@@ -1,28 +1,149 @@
-# Lifecaster project
+# Lifecaster
 
-Use `conda env create -f env.yml` to install a conda environment called `lifecaster`
+Code for *The predictability of human lives*: the Lifecaster model, its training and
+finetuning, the outcome cohorts, and the benchmark models.
 
-It installs Python 3.13 and runs pip install -e ., which pulls the dependencies from pyproject.toml (torch, lightning, polars, lmdb, ...) and puts the lifecaster package on the path. Flash-attention is left out on purpose.
+The register data are held by Statistics Denmark and cannot be shared, so the code
+can't be run without access to them. Researchers can apply for access under
+[Statistics Denmark's rules for data access](https://www.dst.dk/en/TilSalg/Forskningsservice/Dataadgang). We release the training code and the code
+that builds the outcomes and benchmarks. Steps that only extract or reshape
+register data (the raw dumps, the population and its 70/10/20 train/val/test
+split by person) are not included; [Data](#data) lists the files they produce.
 
-# Layout
+## Installation
 
-### checkpoints/
-Where ModelCheckpoint writes weights, under checkpoints/{experiment_name}/{run_id}/, keeping best.ckpt (best val/loss) and last.ckpt. Finetuning loads best.ckpt from here. Empty until you train.
+```bash
+conda env create -f env.yml
+```
 
-### configs/
-finetune.yaml holds the settings for the script version of finetuning (finetune.py): experiment name, source files, outcome, prediction windows, model size, optimizer. We use hydra inheritance to organize things, such as providing defaults under `data`, `hardware`, and `model`. See `finetune.yaml` and `pretrain.yaml` for final versions
+This creates a conda environment called `lifecaster` with Python 3.13 and runs
+`pip install -e .`, which installs the dependencies from `pyproject.toml` and puts
+the `lifecaster` package on the path. For the benchmark scripts in `paper/`, add
+the `paper` extra:
 
-### logs/
-Where CSVLogger writes, under logs/{experiment_name}/{run_id}/, with metrics.csv (per-step/epoch losses and metrics) and hparams.yaml. The version number matches the checkpoint folder so the two line up. Empty until you train.
+```bash
+pip install -e ".[paper]"
+```
 
-### scripts/
-Where scripts (pretrain and finetune) is placed
+Flash-attention is left out on purpose, as it has to be built for your GPU (see also pyproject.toml[flash-attn]):
 
-### src/
-The actual logic to run the Lifecaster. It's organized into
-- datamodules: Where all data logic is called from
-- dataset: Fetches people from the LMDB dataset
-- lightningmodules: Where all training logic is called from
-- metrics: Custom metrics that isn't supported by torchmetrics
-- model: The Lifecaster model code
-- misc: Files that doesn't fit neatly into single categories
+```bash
+MAX_JOBS=8 pip install flash-attn --no-build-isolation
+```
+
+## Pipeline
+
+Run from the repository root, in this order:
+
+| Step | Script | Output (in `data/lifecaster_data/`) |
+|---|---|---|
+| 1 | `scripts/data/adaptive_truncation.py` | Adds `_adaptrunc` code columns to the LPR, health insurance and crime dumps |
+| 2 | `scripts/data/prep_structured.py` | One file per source (`lpr.parquet`, `akm.parquet`, ...) and `background.parquet` |
+| 3 | `scripts/data/outcomes.py` | The 142 outcome cohorts, `outcomes/` |
+| 4 | `scripts/data/outcomes_benchmark.py` | The benchmark cohorts, `outcomes_benchmark/` |
+| 5 | `scripts/pretrain.py` | Pretrained model, `checkpoints/pretrain/` |
+| 6 | `scripts/finetune.py` | One finetuned model per outcome, and its test predictions in `predictions/` |
+| 7 | `paper/background_model.py` | Background model test predictions, `predictions_background/` |
+| 8 | `paper/established_models.py` | Benchmark comparison (Figure 2), `tables/fig2/` |
+
+### Pretraining and finetuning
+
+Both scripts use [Hydra](https://hydra.cc) configs in `configs/`, and any value can
+be overridden on the command line:
+
+```bash
+python scripts/pretrain.py
+python scripts/finetune.py data.outcome_name=HEA_lpr_Stroke paths.pretrained_model=pretrain/<run_id>/last.ckpt
+```
+
+The 142 outcomes predict at four `[PREDICT]` tokens, 10, 5, 3 and 1 years before
+the censor date (`training.pred_times` in `finetune.yaml`). The forward-looking
+benchmarks (`oxrec`, `NVAF_stroke`, `cvd2014`) have a single `[PREDICT]` token and
+predict within 1, 3, 5 and 10 years of it:
+
+```bash
+python scripts/finetune.py paths.outcome_dir=outcomes_benchmark data.outcome_name=oxrec \
+    training.pred_times=null "training.prediction_windows=[1,3,5,10]"
+```
+
+`log_earnings` is a regression task. It uses `RegressionFinetuneDataModule` and
+`RegressionFinetuneModule` from `src/lifecaster/regression.py` in place of the
+finetuning classes in `scripts/finetune.py`, with checkpointing and early stopping
+on `val/loss` (mode `min`).
+
+## Data
+
+All paths are relative to `lifecaster.paths.FPATH`, which points at the repository
+root.
+
+`data/dumps/` holds the raw register extracts, one file per source, named as in
+`prep_structured.py` (`lpr`, `akm`, `ind`, `decisions`, ...). The outcome and
+benchmark scripts also read `bef`, `income`, `sentences`, `causes_of_death`,
+`education` and `psychiatric_admissions`.
+In the dumps, ICD-8 diagnoses are mapped to ICD-10 with the published table in
+[PMC10570238](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10570238/).
+
+`data/lifecaster_data/` (the `source_dir` in the configs) must also contain:
+
+| File | Contents |
+|---|---|
+| `full_pop_w_birthday.parquet` | Everyone in the population, with their birthday |
+| `cohort/train.parquet`, `val.parquet`, `test.parquet` | `person_id`s of the 70/10/20 split |
+| `cohort/fullpop.parquet` | Population with birthdays |
+| `cohort/periods.parquet` | Periods when each person is observed (`event_start_date`, `event_final_date`) |
+| `cohort/lifelines.parquet` | Each person's end of observation and its cause (death, emigration, ...) |
+
+An outcome cohort has one row per sample: `person_id`, `censor` (the end of the
+sequence the model sees), `outcome` (event date, null for controls) and `predict`
+(the dates of the `[PREDICT]` tokens). `log_earnings` adds `target`, one value per
+`[PREDICT]` token.
+
+## Benchmarks
+
+`paper/established_models.py` reimplements the established predictors (Figure 2)
+on the same cohorts and compares them with Lifecaster on paired, person-level
+bootstrap resamples. The benchmark cohorts in `outcomes_benchmark.py` follow the
+papers each predictor comes from, as far as our data allow.
+
+Known differences from the original studies:
+
+- OxRec: no censoring at reincarceration, death or emigration, and reoffending is
+  dated by the conviction rather than the offence.
+- Forward-looking benchmarks (`oxrec`, `NVAF_stroke`) are not censored at the end
+  of the data, so people without an outcome count as negatives at every horizon.
+
+Both apply equally to Lifecaster and the benchmark, so the comparison is
+like-for-like.
+
+## Layout
+
+- `configs/`: Hydra configs for pretraining and finetuning, with defaults under
+  `data`, `hardware`, `model` and `training`.
+- `scripts/`: Pretraining and finetuning, and in `scripts/data/` the data and
+  outcome preparation.
+- `paper/`: The benchmark and background models.
+- `src/lifecaster/`: The model and its training:
+  - `datamodules/`: data loading
+  - `dataset/`: reads people from the LMDB dataset
+  - `lightningmodules/`: training logic
+  - `metrics/`: metrics not in torchmetrics
+  - `model/`: the Lifecaster model
+  - `regression.py`: regression finetuning (log-earnings)
+- `checkpoints/`, `logs/`: written during training, under
+  `{experiment_name}/{run_id}/`. Finetuning keeps `best.ckpt` (best validation
+  AUROC) and `last.ckpt`.
+
+## How to cite
+
+```bibtex
+@article{lifecaster,
+  title={The predictability of human lives},
+  author={Odgaard, Mikkel and Nielsen, Magnus Lindgaard and Mortensen, Laust Hvas and Bjerre-Nielsen, Andreas and Lehmann, Sune},
+  year={2026},
+  note={TODO: journal, volume, pages and DOI once published}
+}
+```
+
+## License
+
+[MIT](LICENSE)
