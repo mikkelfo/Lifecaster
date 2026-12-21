@@ -1032,7 +1032,7 @@ periods = pl.read_parquet(DATA / "cohort" / "periods.parquet")
 
 cvd = (
     preds.join(cvd2014, on="person_id")
-    .sort("outcome")
+    .sort("censor")
     .join_asof(
         periods.sort("event_start_date").cast({"event_start_date": pl.Datetime("us")}),
         left_on="censor",
