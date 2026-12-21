@@ -54,7 +54,7 @@ class LMDBDataset(Dataset):
         data: ds.Dataset,
         buffer: int = 0.3,
         sample_size=100_000,
-        min_size=5e9,  # 5 GB
+        min_size=5_000_000_000,  # 5 GB
     ) -> int:
         """
         Estimate the required map size for the LMDB database.

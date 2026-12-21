@@ -46,6 +46,7 @@ def main(cfg: DictConfig) -> None:
         prediction_windows=cfg.training.prediction_windows,
     )
     data_module.prepare_data()  # We need this for the vocab and train_dataset
+    training = OmegaConf.to_container(cfg.training)  # plain lists in the checkpoint
 
     lightning_module = FinetuneModule(
         # Model
@@ -65,8 +66,8 @@ def main(cfg: DictConfig) -> None:
         weight_decay=cfg.training.weight_decay,
         warmup_steps=cfg.training.warmup_steps,
         # FT specific
-        pred_times=cfg.training.pred_times,
-        prediction_windows=cfg.training.prediction_windows,
+        pred_times=training["pred_times"],
+        prediction_windows=training["prediction_windows"],
     )
     if cfg.paths.pretrained_model is not None:
         rprint("INFO: Loading checkpoint", cfg.paths.pretrained_model)
