@@ -9,6 +9,9 @@ can't be run without access to them. Researchers can apply for access under
 that builds the outcomes and benchmarks. Steps that only extract or reshape
 register data (the raw dumps, the population and its 70/10/20 train/val/test
 split by person) are not included; [Data](#data) lists the files they produce.
+Nor is the plotting and summary code behind Figures 1 and 3–5, Extended Data
+Figures 1–4 and Extended Data Tables 1, 3 and 4, which only summarises the data and
+the saved test predictions.
 
 ## Installation
 
@@ -70,6 +73,12 @@ python scripts/finetune.py paths.outcome_dir=outcomes_benchmark data.outcome_nam
 `RegressionFinetuneModule` from `src/lifecaster/regression.py` in place of the
 finetuning classes in `scripts/finetune.py`, with checkpointing and early stopping
 on `val/loss` (mode `min`).
+
+The in-domain and out-of-domain models are pretrained the same way, with
+`data.sources` limited to the sources of the domains they may see (grouped by
+domain in `configs/data/standard.yaml`) and `training.max_epochs` and
+`training.n_tokens` scaled as described in the paper's Methods. Lifecaster-8L sets
+`model.num_layers=8`.
 
 ## Data
 
