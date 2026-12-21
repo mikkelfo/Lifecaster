@@ -29,7 +29,6 @@ class LifecasterEmbeddings(nn.Module):
             output_dim=hidden_size,
             clip_min=clip_min,
             clip_max=clip_max,
-            # init_scale=init_scale,
         )
         self.t2v_abspos = Time2Vec(
             output_dim=hidden_size,

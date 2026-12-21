@@ -3,7 +3,7 @@
 import gc
 import random
 from pathlib import Path
-from typing import Dict, List, Optional, Self, Tuple, Union
+from typing import Dict, List, Optional, Self, Union
 
 import lmdb
 import numpy as np
@@ -208,65 +208,6 @@ class LMDBDataset(Dataset):
                 pnrs = Serializer.decode(txn.get(b"pnrs"), dtype=np.int64)
                 length = Serializer.decode(txn.get(b"seq_lens"))
         return dict(zip(pnrs, length))
-
-    def split(self, splits: Dict[str, Union[float, List[int]]]) -> Tuple[Self, Self]:
-        """If splits is float, use random slitting, if List, split based on lists"""
-        first_key = next(iter(splits))
-        if isinstance(splits[first_key], float):
-            obs = self.split_ratio(self.observations, splits)
-        elif isinstance(splits[first_key], list):
-            obs = self.split_list(self.observations, splits)
-        else:
-            raise TypeError(f"{type(first_key)} not supported [float, List[int]]")
-
-        datasets = {}
-        for key, subset in obs.items():
-            datasets[key] = self.subset(subset)
-        return datasets
-
-    @staticmethod
-    def split_ratio(data: Dict[str, List], splits: Dict[str, float]):
-        """Splits a dictionary using one or more split ratios"""
-        assert sum(splits.values()) == 1
-        N = len(data["person_id"])
-        idxs = list(range(N))
-
-        random.shuffle(idxs)
-
-        last_ratio = 0
-        new_splits = {}
-        for i, (key, split_ratio) in enumerate(splits.items()):
-            start_idx, end_idx = (
-                int(N * last_ratio),
-                int(N * (last_ratio + split_ratio)),
-            )
-            if i == (len(splits) - 1):
-                end_idx = None
-
-            subset = {
-                key: [values[i] for i in idxs[start_idx:end_idx]]
-                for key, values in data.items()
-            }
-            last_ratio += split_ratio
-            new_splits[key] = subset
-
-        return new_splits
-
-    @staticmethod
-    def split_list(data: Dict[str, List], splits: Dict[str, List[int]]):
-        """Splits a dictionary based on Lists of pnrs"""
-        first_key = next(iter(splits))
-        list_type = type(splits[first_key][0])
-        df = pl.DataFrame(data).with_columns(pl.col("person_id").cast(list_type))
-
-        new_splits = {}
-        for key, split in splits.items():
-            ids_set = set(split)
-            subset = df.filter(pl.col("person_id").is_in(ids_set)).to_dict(
-                as_series=False
-            )
-            new_splits[key] = subset
-        return new_splits
 
     def subset(self, observations_subset: dict) -> Self:
         """

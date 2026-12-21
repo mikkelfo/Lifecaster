@@ -1,13 +1,8 @@
 """Controls Paths"""
 
-import getpass
 import os
-import platform
 import random
-import shutil
 from pathlib import Path
-
-from lifecaster.utils import rprint
 
 
 class ProjectPaths:

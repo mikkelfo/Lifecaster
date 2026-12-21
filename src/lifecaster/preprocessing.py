@@ -177,25 +177,6 @@ def adaptive_truncation_mapping(
     return {c: mapping.get(c, c) for c in freq}
 
 
-def prefix_col_name(df: pl.LazyFrame, cols: list[str]) -> pl.LazyFrame:
-    """
-    Iterate through specified columns in a LazyFrame and replace values.
-    Null values are replaced with f'{col}_null'. Non-null values are prefixed
-    with the column name.
-
-    Args:
-        df (pl.LazyFrame): The input LazyFrame.
-        cols (list[str]): list of column names to process.
-
-    Returns:
-        pl.LazyFrame: The modified LazyFrame.
-    """
-    for col in cols:
-        # Replace null values and prefix non-null values
-        df = df.with_columns(pl.concat_str([pl.lit(col + "_"), pl.col(col)]).alias(col))
-    return df
-
-
 def prefix_col_name_keep_nulls(df: pl.DataFrame, cols: list[str]) -> pl.DataFrame:
     """
     Iterate through specified columns in a DataFrame and prefix non-null values

@@ -1,4 +1,20 @@
-# %%
+"""Turn the raw register dumps into tokenised event tables for Lifecaster.
+
+Each entry in `dataset_configs` reads FPATH.DUMP_DIR / "<name>.parquet" and writes
+DATA_FOLDER / "<name>.parquet". An entry has:
+    date_col_name: column used to order events
+    overall_group_name: group prefix for the tokens (e.g. "HEA")
+    columns: {column: spec}, where spec is one of
+        {"truncate": n, "prefix_colname": bool}  keep the first n characters
+        {"overall_bin": n}                       n bins over the full period
+        {"yearly_bin": (n, date_col)}            n bins within each calendar year
+        {"prefix_colname": True}                 prefix values with the column name
+        {"prefix_value": str}                    prefix values with str
+        {"unchanged": True}                      use values as they are
+Binned columns are numeric and come out as strings. Don't combine binning with other
+specs, or the original column is kept too.
+"""
+
 import os
 
 NUM_CORES = "8"
@@ -20,91 +36,23 @@ from lifecaster.loggers import configure_logger  # noqa: E402
 from lifecaster.paths import FPATH  # noqa: E402
 from lifecaster.preprocessing import extract_specs, process_dataset  # noqa: E402
 
-# %% [markdown]
-# # WHERE TO SAVE OUR FILES
-
 DATA_FOLDER = FPATH.DATA / "lifecaster_data"  # source_dir in configs/
 DATA_FOLDER.mkdir(exist_ok=True)
-sample_path = DATA_FOLDER
-# %%
-
 CHUNK_SIZE = 50_000_000
 
-# %%
-
 log_path = FPATH.LOGS / "data_logs" / f"sequential_prep_{DATA_FOLDER.name}.logs"
-
 log_path.parent.mkdir(exist_ok=True, parents=True)
 logger = configure_logger(log_path)
-logger.info(f"Sample folder: {sample_path}.\nData folder: {DATA_FOLDER}")
+logger.info(f"Data folder: {DATA_FOLDER}")
 logger.info(
     " -------------------------------- STRUCTURED PREP --------------------------------"
 )
-# %% [markdown]
-# # DEFINE A SAMPLE
-# In this setup, we require that:
-#   - People have a birthday
-#   - Minimum 3 tokens (see prep.ipynb)
 
-sample = pl.read_parquet(sample_path / "full_pop_w_birthday.parquet")
+# Everyone with a birthday; events before birth are dropped
+sample = pl.read_parquet(DATA_FOLDER / "full_pop_w_birthday.parquet")
 PERSON_ID_SUBSAMPLE = sample["person_id"].to_list()
 print(len(PERSON_ID_SUBSAMPLE))
-
-# %%
-# For use as lower limit for events
 df_person_birthday = sample.rename({"birthday": "_birthday"})
-
-
-# %% [markdown]
-# # General data processing
-# Your configs should look like this.
-#
-# DATASET NAME: Final name of file will be FNAME_PREFIX DATASET NAME
-#
-# The raw data is read from FPATH.DUMP_DIR / "DATASET NAME.parquet"
-#
-# date_col_name: Which col to use as ordering column
-#
-# overall_group_name: String which is preprended to strings to signify group.
-#
-# columns: A dictionary of column:preprocessing dicts. Columns can be
-# - truncated,
-# - binned overall,
-# - binned grouped by year,
-# - prefixed with colname,
-# - prefixed with value,
-# - kept unchanged.
-# Binned columns are assumed to be numeric, but will be returned as strings. All other columns used to create features are assumed to be strings.
-#
-# Binned columns should not have other args, as this will result in the original col to also be included
-#
-# EXAMPLE
-# ~~~
-# dataset_configs = {
-#     DATASET NAME: {
-#         "date_col_name": COL TO USE AS DATE,
-#         "overall_group_name": SOME_STRING,
-#         "columns": {
-#             "COL 1": {"truncate": INTEGER WHICH DETERMINES SLICE LENGTH, "prefix_colname": BOOLEAN},
-#             "COL 2": {"unchanged": BOOLEAN},
-#             "COL 3": {"overall_bin": N BINS}
-#             "COL 4": {"yearly_bin": (N BINS, DATE COL)}
-#         }
-#      },
-#     DATASET NAME: {
-#         "date_col_name": COL TO USE AS DATE,
-#         "overall_group_name": SOME_STRING,
-#         "columns": {
-#             "COL 1": {"truncate": INTEGER WHICH DETERMINES SLICE LENGTH, "prefix_colname": BOOLEAN},
-#             "COL 2": {"unchanged": BOOLEAN},
-#             "COL 3": {"overall_bin": N BINS}
-#         }
-#     }
-# }
-# ~~~
-#
-
-# %%
 
 IND_many_bins = 100
 IND_few_bins = 10
@@ -269,16 +217,12 @@ dataset_configs = {
         "columns": {
             "atc": {"prefix_colname": True},
             "binned_medication_volume": {"unchanged": True},
-            # "volume": {"overall_bin": 100},
-            # "voltypecode": {"prefix_colname": True},
         },
     },
     "sygesik": {
         "date_col_name": "date_col",
         "overall_group_name": "HEA",
         "columns": {
-            # "spec2": {"prefix_colname": True},
-            # "ydelsesnummer": {"prefix_colname": True},
             "speciale_adaptrunc": {"prefix_value": "speciale"},
         },
     },
@@ -494,7 +438,7 @@ dataset_configs = {
 logger.info("Dataset configurations loaded:")
 logger.info(dataset_configs)
 
-# %%
+
 overall_start_time = time.time()
 # Iterate over the datasets and process each one
 for fname, config in dataset_configs.items():

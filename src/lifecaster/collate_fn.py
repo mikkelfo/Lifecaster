@@ -244,10 +244,6 @@ class PredictCollate(OutcomeCollate):
         )
 
 
-class AutoregressiveCensorCollate(CensorCollate, AutoregressiveCollate):
-    """Autoregressive collate with censoring"""
-
-
 class PredictCensorCollate(CensorCollate, PredictCollate):
     """Combines Censor with Predict
     This is the standard finetuning collate
