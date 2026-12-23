@@ -1,3 +1,5 @@
+This branch is meant to future use of the `lifecaster` code. To see code for the paper "The predictability of human lives", see the branch `original` or the tagged release `v1.0.0`
+
 # Lifecaster project
 
 Use `conda env create -f env.yml` to install a conda environment called `lifecaster`
