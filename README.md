@@ -13,6 +13,16 @@ Nor is the plotting and summary code behind Figures 1 and 3–5, Extended Data
 Figures 1–4 and Extended Data Tables 1, 3 and 4, which only summarises the data and
 the saved test predictions.
 
+## System requirements
+
+- **Operating system:** Linux (tested on Ubuntu 24.04).
+- **Hardware:** an NVIDIA GPU supported by
+  [flash-attn](https://github.com/Dao-AILab/flash-attention). We used a single A100
+  with 40 GB of memory. On a smaller GPU, lower `training.n_tokens` (tokens per batch).
+- **Software:** Python 3.12 or newer (tested on 3.13), CUDA 12.6, and the package
+  versions pinned in `pyproject.toml` (flash-attn 2.8.3.post2 is installed separately,
+  see below).
+
 ## Installation
 
 ```bash
@@ -28,11 +38,9 @@ the `paper` extra:
 pip install -e ".[paper]"
 ```
 
-Flash-attention is left out on purpose, as it has to be built for your GPU (see also pyproject.toml[flash-attn]):
+flash-attn has to be built for your GPU, so it isn't installed automatically. Follow the [flash-attn installation guide](https://github.com/Dao-AILab/flash-attention#installation-and-features); we used version 2.8.3.post2.
 
-```bash
-MAX_JOBS=8 pip install flash-attn --no-build-isolation
-```
+The standard install takes a few minutes. Building flash-attn can take longer, depending on the machine.
 
 ## Pipeline
 
