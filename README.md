@@ -97,6 +97,10 @@ python scripts/pretrain.py
 python scripts/finetune.py data.outcome_name=HEA_lpr_Stroke paths.pretrained_model=pretrain/<run_id>/last.ckpt
 ```
 
+On a single A100, pretraining takes about 6 hours per epoch, or about 2.5 days for the
+10 epochs in the paper. Finetuning varies with the size of the outcome cohort, but
+typically takes a few hours at most.
+
 The 142 outcomes predict at four `[PREDICT]` tokens, 10, 5, 3 and 1 years before
 the censor date (`training.pred_times` in `finetune.yaml`). The forward-looking
 benchmarks (`oxrec`, `NVAF_stroke`, `cvd2014`) have a single `[PREDICT]` token and
