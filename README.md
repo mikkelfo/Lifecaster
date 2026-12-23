@@ -3,8 +3,9 @@
 Code for *The predictability of human lives*: the Lifecaster model, its training and
 finetuning, the outcome cohorts, and the benchmark models.
 
-The register data are held by Statistics Denmark and cannot be shared, so the code
-can't be run without access to them. Researchers can apply for access under
+The register data are held by Statistics Denmark and cannot be shared, so the paper's
+results can't be reproduced without access to them. A [demo](#demo) on synthetic data
+runs without it. Researchers can apply for access under
 [Statistics Denmark's rules for data access](https://www.dst.dk/en/TilSalg/Forskningsservice/Dataadgang). We release the training code and the code
 that builds the outcomes and benchmarks. Steps that only extract or reshape
 register data (the raw dumps, the population and its 70/10/20 train/val/test
@@ -41,6 +42,35 @@ pip install -e ".[paper]"
 flash-attn has to be built for your GPU, so it isn't installed automatically. Follow the [flash-attn installation guide](https://github.com/Dao-AILab/flash-attention#installation-and-features); we used version 2.8.3.post2.
 
 The standard install takes a few minutes. Building flash-attn can take longer, depending on the machine.
+
+## Demo
+
+The demo runs the pipeline on synthetic data: data preparation, pretraining,
+finetuning and test predictions. It needs only the standard install, with no GPU or
+flash-attn:
+
+```bash
+python demo/run.py
+```
+
+It takes about 3 minutes on a laptop (Apple M1 Pro) and prints, with small differences
+between machines:
+
+```
+Test AUROC (451 rows in demo/output/data/lifecaster_data/predictions/demo.parquet)
+  -10y: 0.48
+   -5y: 0.70
+   -3y: 0.83
+   -1y: 0.88
+```
+
+`demo/make_data.py` creates 4,000 made-up people with random events, except that a
+diabetes diagnosis often comes 2–8 years before a heart attack. The model predicts the
+heart attack, so it does no better than chance 10 years before and improves closer to
+the event. The numbers say nothing about real data.
+
+The demo uses a tiny model and a plain PyTorch stand-in for flash-attn (`demo/cpu/`),
+without `torch.compile`. The real pipeline below needs a GPU.
 
 ## Pipeline
 
@@ -139,6 +169,7 @@ like-for-like.
 - `scripts/`: Pretraining and finetuning, and in `scripts/data/` the data and
   outcome preparation.
 - `paper/`: The benchmark and background models.
+- `demo/`: A small demo on synthetic data.
 - `src/lifecaster/`: The model and its training:
   - `datamodules/`: data loading
   - `dataset/`: reads people from the LMDB dataset
